@@ -5,8 +5,8 @@ import { overlays } from "./overlays.svelte.js";
 import * as presence from "./presence.js";
 import { navigateTo } from "./routing.js";
 import { persist } from "./save.js";
-import { checkAccessAfterRefusal } from "./organiser.svelte.js";
 import { readSync, session } from "./session.svelte.js";
+import { checkAccessAfterRefusal } from "./organiser.svelte.js";
 import * as sync from "./sync.js";
 import type { ListState } from "./types.js";
 
@@ -31,17 +31,11 @@ export function followSession() {
     } else if (status.status === "expired") {
       presence.stopPresence();
       stopClock();
-      notices.connection.clear();
       notices.home.show("That session is no longer there. It looks like it was deleted.");
       navigateTo(null, { replace: true });
     } else if (status.status === "left") {
       presence.stopPresence();
       stopClock();
-      notices.connection.clear();
-    } else if (status.status === "reconnecting") {
-      notices.connection.show("Lost touch with the session. Reconnecting…");
-    } else if (status.status === "reconnected") {
-      notices.connection.clear();
     } else if (status.status === "writeFailed") {
       onWriteFailed(status.error);
     }

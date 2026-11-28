@@ -100,25 +100,24 @@ export function reloadToRegister(): void {
  * for a changed key and demote everyone who tried.
  */
 export async function checkAccessAfterRefusal(): Promise<boolean> {
-  if (!organiserStatus.isOrganiser || (await stillOrganiser()) !== false) return false;
+  if (!organiserStatus.isOrganiser || !(await accessRevoked())) return false;
   loseOrganiserAccess();
   return true;
 }
 
 // The rules never reveal the current key, so the only test is re-registering
-// with this phone's own: it passes only while that key is current. Null when
-// the check itself couldn't run.
-async function stillOrganiser(): Promise<boolean | null> {
+// with this phone's own: it passes only while that key is current.
+async function accessRevoked(): Promise<boolean> {
+  const [{ auth }, { db, fx }] = await Promise.all([getAuth(), getFirestore()]);
+  if (!auth.currentUser) return true;
+  const row = await fx.getDoc(fx.doc(db, "organisers", auth.currentUser.uid));
+  if (!row.exists()) return true;
   try {
-    const [{ auth }, { db, fx }] = await Promise.all([getAuth(), getFirestore()]);
-    if (!auth.currentUser) return false;
-    const row = await fx.getDoc(fx.doc(db, "organisers", auth.currentUser.uid));
-    const { key, name } = row.data() ?? {};
-    if (typeof key !== "string") return false;
-    await writeRow(key, typeof name === "string" ? name : "");
-    return true;
+    await writeRow(row.data().key, row.data().name);
+    return false;
   } catch (err) {
-    return sync.isPermissionDenied(err) ? false : null;
+    if (sync.isPermissionDenied(err)) return true;
+    throw err;
   }
 }
 

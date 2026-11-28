@@ -298,10 +298,6 @@
         {/if}
       </div>
 
-      <p id="connection-error" class="error" role="status" hidden={!notices.connection.text}>
-        {notices.connection.text}
-      </p>
-
       {#if session.meta.blurb}
         <section id="night-note" class="night-note callout" aria-labelledby="night-note-label">
           <p id="night-note-label" class="eyebrow">From the organisers</p>

@@ -33,8 +33,6 @@ export type SyncStatus =
   | { status: "connected"; id: string }
   | { status: "expired"; id: string | null }
   | { status: "left" }
-  | { status: "reconnecting" }
-  | { status: "reconnected" }
   | { status: "writeFailed"; error: unknown };
 
 /** An updateDoc payload: dotted field paths to values or sentinels. */
@@ -45,9 +43,6 @@ const PUSH_DEBOUNCE_MS = 300;
 
 const MAX_ID_ATTEMPTS = 5;
 
-// The last repeats until a listener comes back.
-const RELISTEN_DELAYS_MS = [2000, 5000, 15000, 30000];
-
 // --- Module state ----------------------------------------------------------
 let sessionId: string | null = null;
 let unsubscribe: Unsubscribe | null = null;
@@ -57,9 +52,6 @@ let applyState: ApplyState | null = null;
 
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingState: LocalState | null = null;
-
-let relistenTimer: ReturnType<typeof setTimeout> | null = null;
-let relistenAttempts = 0;
 
 // During drags and swipes a snapshot is stashed until release, so a re-render
 // can't yank the row from under the finger.
@@ -386,11 +378,6 @@ function teardown(): void {
     clearTimeout(pushTimer);
     pushTimer = null;
   }
-  if (relistenTimer) {
-    clearTimeout(relistenTimer);
-    relistenTimer = null;
-  }
-  relistenAttempts = 0;
   sessionId = null;
   lastRemote = null;
   applyState = null;
@@ -410,46 +397,26 @@ export function leaveSession(): void {
 function attachListener(db: Firestore, fx: Fx): void {
   if (!sessionId) return;
   const ref = fx.doc(db, "sessions", sessionId);
-  unsubscribe = fx.onSnapshot(
-    ref,
-    (snap) => {
-      if (relistenAttempts) {
-        relistenAttempts = 0;
-        emitStatus({ status: "reconnected" });
-      }
-      // Skip the echo of our own optimistic writes: it could clobber newer
-      // local state.
-      if (snap.metadata.hasPendingWrites) return;
+  unsubscribe = fx.onSnapshot(ref, (snap) => {
+    // Skip the echo of our own optimistic writes: it could clobber newer
+    // local state.
+    if (snap.metadata.hasPendingWrites) return;
 
-      if (!snap.exists()) {
-        // Rules deny client deletes, but say so rather than silently stop syncing.
-        const goneId = sessionId;
-        teardown();
-        emitStatus({ status: "expired", id: goneId });
-        return;
-      }
+    if (!snap.exists()) {
+      // Rules deny client deletes, but say so rather than silently stop syncing.
+      const goneId = sessionId;
+      teardown();
+      emitStatus({ status: "expired", id: goneId });
+      return;
+    }
 
-      const remote = snap.data();
-      if (gestureActive) {
-        deferredSnapshot = remote;
-        return;
-      }
-      applyRemote(remote);
-    },
-    // Firestore ends a listener for good after an error: left alone, this
-    // phone would stop seeing everyone else's changes.
-    (err) => {
-      console.warn("Lost the session listener:", err);
-      unsubscribe = null;
-      const delay = RELISTEN_DELAYS_MS[Math.min(relistenAttempts, RELISTEN_DELAYS_MS.length - 1)];
-      if (!relistenAttempts) emitStatus({ status: "reconnecting" });
-      relistenAttempts++;
-      relistenTimer = setTimeout(() => {
-        relistenTimer = null;
-        attachListener(db, fx);
-      }, delay);
-    },
-  );
+    const remote = snap.data();
+    if (gestureActive) {
+      deferredSnapshot = remote;
+      return;
+    }
+    applyRemote(remote);
+  });
 }
 
 // A snapshot that lands while an edit waits for its push predates that edit:
