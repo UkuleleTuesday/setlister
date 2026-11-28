@@ -346,10 +346,6 @@
           </div>
         </div>
 
-        {#if showSupport}
-          <SupportNote ondismiss={dismissSupport} />
-        {/if}
-
         <!-- No `hidden` here: it would override the mode CSS. -->
         <div class="fresh-intro">
           <h2>No tunes yet</h2>
@@ -368,6 +364,11 @@
           onSnap={() => scanFlow?.pickPhoto()}
           snapDisabled={scanBusy}
         />
+
+        <!-- Last on the page, so asking for a tune and the list never move for it. -->
+        {#if showSupport}
+          <SupportNote ondismiss={dismissSupport} />
+        {/if}
 
         <!-- Back can hop straight to another night without passing home. -->
         {#key session.id}

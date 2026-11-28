@@ -22,7 +22,8 @@ mobile-first: phone and touch come first, desktop is a bonus.
 5. **Anything that opens something shows it.** A row or pill that opens a
    view or sheet ends in a `forward` chevron; a heading that opens details
    ends in `chevron`. Lists you open things from are `.inset-list`; lists you
-   act on (swipe, vote, reorder) are row cards.
+   act on (swipe, vote, reorder) are row cards. A link that leaves the app opens
+   a new tab and ends in `external`, never a chevron.
 6. **Status colours carry meaning.** Green is played or matched, orange needs
    a look, red is binned or an error, and purple is the brand and votes. Don't
    rely on colour alone: pair it with an icon, a dot or text.

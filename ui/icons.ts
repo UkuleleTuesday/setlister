@@ -11,7 +11,9 @@ import {
   ChevronRight,
   ClipboardList,
   Download,
+  ExternalLink,
   GripVertical,
+  Heart,
   Link,
   ListMusic,
   LoaderCircle,
@@ -58,6 +60,9 @@ export const ICONS = {
   edit: Pencil,
   want: ThumbsUp,
   search: Search,
+  // Leaves the app for another site, in a new tab: not a chevron (DESIGN.md rule 5).
+  external: ExternalLink,
+  support: Heart,
 };
 
 export type IconName = keyof typeof ICONS;

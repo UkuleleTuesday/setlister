@@ -133,7 +133,7 @@ test("the coffee note waits until the room has asked for a tune, and Not now hol
   await addByName(room, "Let It Be", { name: "Sam" });
   const note = room.locator("#support-note");
   await expect(note).toBeVisible();
-  await expect(note.getByRole("link", { name: "Buy us a coffee" })).toHaveAttribute(
+  await expect(note.getByRole("link", { name: /^Chip in €3/ })).toHaveAttribute(
     "href",
     "https://buymeacoffee.com/ukuleletuesday",
   );
