@@ -38,6 +38,7 @@
     changeVisibility,
     shareSessionLink,
   } from "./sharing.js";
+  import { devTools } from "./dev-tools.svelte.js";
   import { features } from "./features.js";
   import { hasTakenPart, readSupportDismissed, writeSupportDismissed } from "./support.js";
   import { view } from "./view.svelte.js";
@@ -94,11 +95,12 @@
 
   let supportDismissed = $state(readSupportDismissed());
   const showSupport = $derived(
-    features.supportNote &&
-      view.room &&
-      !!session.id &&
-      supportDismissed !== session.id &&
-      hasTakenPart(night.votes, getClientId()),
+    !!session.id &&
+      (devTools.forceSupportNote ||
+        (features.supportNote &&
+          view.room &&
+          supportDismissed !== session.id &&
+          hasTakenPart(night.votes, getClientId()))),
   );
 
   function dismissSupport() {
@@ -145,6 +147,7 @@
     event.stopPropagation();
     overlays.share = false;
     overlays.settings = !overlays.settings;
+    if (overlays.settings) devTools.settingsOpened();
   }
 
   const latest = latestEntry<WhatsNewEntry>();

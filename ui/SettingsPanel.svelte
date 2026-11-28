@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import { devTools } from "./dev-tools.svelte.js";
   import { night } from "./night.svelte.js";
   import { organiserStatus } from "./organiser-status.svelte.js";
   import { registerFromPaste } from "./organiser.svelte.js";
@@ -116,5 +117,30 @@
         instead.
       </p>
     </details>
+  {/if}
+  {#if devTools.unlocked}
+    <section id="dev-tools" class="settings-group">
+      <h3 class="eyebrow">Developer tools</h3>
+      <label class="setting-row">
+        <span class="setting-text">
+          Always show the support note
+          <span class="setting-help" id="force-support-help">
+            On every live night on this device, whatever it has done.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          class="switch"
+          id="force-support-switch"
+          aria-describedby="force-support-help"
+          checked={devTools.forceSupportNote}
+          onchange={(event) => devTools.setForceSupportNote(event.currentTarget.checked)}
+        />
+      </label>
+      <button id="dev-tools-hide" class="link-button" type="button" onclick={() => devTools.lock()}>
+        Hide developer tools
+      </button>
+    </section>
   {/if}
 </div>

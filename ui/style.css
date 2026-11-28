@@ -434,6 +434,12 @@ button:not(:disabled):active {
 .settings-group:last-child {
   margin-bottom: 0;
 }
+/* After another section, a group gets the same hairline a .disclosure has. */
+.settings-group + .settings-group,
+.disclosure + .settings-group {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--divider);
+}
 .settings-group > .eyebrow {
   margin: 0 0 var(--space-2);
 }
