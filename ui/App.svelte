@@ -26,7 +26,7 @@
   import { overlays } from "./overlays.svelte.js";
   import { setPlayerName } from "./player.js";
   import { getClientId } from "./presence.js";
-  import { roomWindowText, windowChipText } from "./request-window.js";
+  import { isWithinWindow, roomWindowText, windowChipText } from "./request-window.js";
   import { leaveToHome, openSession, startSession } from "./routing.js";
   import { commitOrder, copySetlist, downloadSetlist, rowActions } from "./rows.js";
   import { persist } from "./save.js";
@@ -40,7 +40,6 @@
     shareSessionLink,
   } from "./sharing.js";
   import { devTools } from "./dev-tools.svelte.js";
-  import { workingUpNext } from "./gig-state.js";
   import { holdScreen, screenLock } from "./screen-lock.svelte.js";
   import { features } from "./features.js";
   import { hasTakenPart, readSupportDismissed, writeSupportDismissed } from "./support.js";
@@ -67,9 +66,12 @@
     session.past && !(view.editingPast && organiserStatus.isOrganiser) && !view.reviewing,
   );
 
-  // Only while there's a set to read off it.
+  // The schedule, not the request switch: closing requests by hand doesn't end the night.
   const screenWanted = $derived(
-    screenLock.keepOn && inSession && !session.past && workingUpNext(night.upNext).length > 0,
+    screenLock.keepOn &&
+      inSession &&
+      !session.past &&
+      isWithinWindow(session.link.window, session.now),
   );
   $effect(() => {
     holdScreen(screenWanted);

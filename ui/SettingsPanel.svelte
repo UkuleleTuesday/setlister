@@ -88,7 +88,7 @@
         <span class="setting-text">
           Keep the screen on
           <span class="setting-help" id="keep-screen-on-help">
-            While Up next has tunes to play. Uses more battery.
+            While the session is active. Uses more battery.
           </span>
         </span>
         <input

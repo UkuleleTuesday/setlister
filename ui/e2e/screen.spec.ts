@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
-import { addByName, startSession } from "./steps.js";
+import { startSession } from "./steps.js";
 
 // A stand-in that counts holds, so the test can see them.
 async function fakeWakeLock(page: Page) {
@@ -30,14 +30,12 @@ const held = (page: Page) =>
     () => (window as unknown as { wakeLockCounts: { held: number } }).wakeLockCounts.held,
   );
 
-test("keeps the screen on only when asked, and only while a tune is up next", async ({ phone }) => {
+test("keeps the screen on only when asked, and only while the session is active", async ({
+  phone,
+}) => {
   const page = await phone();
   await fakeWakeLock(page);
   await startSession(page);
-  await addByName(page, "Jolene", { name: "Alex" });
-  const row = page.locator("#requests-rows > li").filter({ hasText: "Jolene" });
-  await row.getByRole("button", { name: "Move to Up next" }).tap();
-  await expect(page.locator("#upnext-rows > li")).toHaveCount(1);
   expect(await held(page)).toBe(0);
 
   await page.locator("#settings-toggle").tap();
@@ -45,12 +43,21 @@ test("keeps the screen on only when asked, and only while a tune is up next", as
   await expect(setting).not.toBeChecked();
   await setting.tap();
   await expect.poll(() => held(page)).toBe(1);
-
   await page.locator("#settings-toggle").tap();
-  await page.locator("#upnext-rows > li").getByRole("button", { name: "Mark played" }).tap();
-  await expect.poll(() => held(page)).toBe(0);
 
   await page.reload();
-  await page.locator("#settings-toggle").tap();
-  await expect(page.getByRole("switch", { name: /Keep the screen on/ })).toBeChecked();
+  await expect.poll(() => held(page)).toBe(1);
+
+  // The schedule ending, not a tap, is what lets go.
+  await page.locator("#window-chip").tap();
+  await page.locator("#request-link-schedule > summary").tap();
+  const closes = page.locator("#request-link-close-time");
+  const aMinuteAgo = await page.evaluate(() => {
+    const d = new Date(Date.now() - 60_000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
+  await closes.fill(aMinuteAgo);
+  await closes.dispatchEvent("change");
+  await expect.poll(() => held(page)).toBe(0);
 });
