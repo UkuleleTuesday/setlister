@@ -9,6 +9,8 @@ class EditionInfo(BaseModel):
     description: str = ""
 
 
+# Room requests carry this whole: a new field needs its entry in
+# firestore.rules isCatalogueEntry, or every room request fails.
 class CatalogueEntry(BaseModel):
     id: str
     display: str
