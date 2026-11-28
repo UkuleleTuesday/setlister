@@ -34,8 +34,6 @@ export interface Row {
   uid: string;
   source?: RowSource;
   addedBy?: string;
-  /** Who moved it from Requests to Up next; dropped if it goes back. */
-  promotedBy?: string;
   raw_title: string;
   raw_page?: number | null;
   notes?: string | null;

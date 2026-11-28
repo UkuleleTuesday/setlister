@@ -29,7 +29,6 @@ describe("exportPayload", () => {
       uid: "a",
       source: "manual",
       addedBy: "Alex",
-      promotedBy: "Sam",
       played: true,
       playedAt: "t",
     });
@@ -37,7 +36,7 @@ describe("exportPayload", () => {
     expect(payload.edition).toEqual({ id: "current" });
     expect(payload.catalogue_generated_at).toBe("2026-11-25");
     expect(payload.rows[0]).toMatchObject({ playedAt: "t" });
-    for (const key of ["uid", "source", "addedBy", "promotedBy", "removed", "played", "binned"]) {
+    for (const key of ["uid", "source", "addedBy", "removed", "played", "binned"]) {
       expect(payload.rows[0]).not.toHaveProperty(key);
     }
   });

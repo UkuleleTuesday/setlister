@@ -1853,7 +1853,6 @@ body.room-mode .settings-toggle {
   font-size: var(--text-md);
 }
 .raw,
-.added-by,
 .row-meta {
   color: var(--muted);
   font-size: var(--text-sm);

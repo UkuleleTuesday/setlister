@@ -35,7 +35,7 @@
   import { on } from "svelte/events";
   import Icon from "./Icon.svelte";
   import { stateTime } from "./gig-state.js";
-  import { promotedLabel, sourceLabel } from "./row-shape.js";
+  import { provenance } from "./row-shape.js";
   import { sessionTimeLabel } from "./session-index.js";
   import type { Row } from "./types.js";
 
@@ -81,11 +81,7 @@
   const metaText = $derived.by(() => {
     const parts: string[] = [];
     if (row.match?.artist) parts.push(row.match.artist);
-    if (row.addedBy) parts.push(`Added by ${row.addedBy}`);
-    if (row.source !== "manual") parts.push(sourceLabel(row.source));
-    else if (!row.addedBy) parts.push("added manually");
-    const promoted = promotedLabel(row);
-    if (promoted) parts.push(promoted);
+    parts.push(provenance(row));
     if (row.match) {
       if (row.raw_title && row.raw_title !== row.match.display) {
         parts.push(`wrote “${row.raw_title}”`);

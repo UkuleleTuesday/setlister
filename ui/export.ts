@@ -14,14 +14,11 @@ export function exportText(rows: Row[]): string {
     .join("\n");
 }
 
-export type ExportedRow = Omit<
-  Row,
-  "uid" | "source" | "addedBy" | "promotedBy" | "removed" | "played" | "binned"
->;
+export type ExportedRow = Omit<Row, "uid" | "source" | "addedBy" | "removed" | "played" | "binned">;
 
 // The flags are live state; their times stay, as the night's record.
 function stripInternal(row: Row): ExportedRow {
-  const { uid, source, addedBy, promotedBy, removed, played, binned, ...rest } = row;
+  const { uid, source, addedBy, removed, played, binned, ...rest } = row;
   return rest;
 }
 

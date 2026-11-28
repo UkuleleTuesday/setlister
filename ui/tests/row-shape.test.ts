@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternativesOf, isRow, promotedLabel, sourceLabel } from "../row-shape.js";
+import { alternativesOf, isRow, provenance } from "../row-shape.js";
 import type { Row } from "../types.js";
 import { row, song } from "./fixtures.js";
 
@@ -29,23 +29,19 @@ describe("alternativesOf", () => {
   });
 });
 
-describe("sourceLabel", () => {
-  it("names each source, so a new one can't read as the whiteboard", () => {
-    expect(sourceLabel("manual")).toBe("added manually");
-    expect(sourceLabel("room")).toBe("from the room");
-    expect(sourceLabel("scan")).toBe("from the whiteboard");
-    expect(sourceLabel(undefined)).toBe("from the whiteboard");
-  });
-});
-
-describe("promotedLabel", () => {
-  it("credits whoever moved it up, when that isn't who added it", () => {
-    expect(promotedLabel(row({ addedBy: "Sam", promotedBy: "Alex" }))).toBe("moved up by Alex");
-    expect(promotedLabel(row({ promotedBy: "Alex" }))).toBe("moved up by Alex");
+describe("provenance", () => {
+  it("credits whoever asked, from the room or an organiser's phone", () => {
+    expect(provenance(row({ source: "room", addedBy: "Sam" }))).toBe("Requested by Sam");
+    expect(provenance(row({ source: "manual", addedBy: "Alex" }))).toBe("Requested by Alex");
   });
 
-  it("says nothing for a self-promoted or never-promoted row", () => {
-    expect(promotedLabel(row({ addedBy: "Alex", promotedBy: "Alex" }))).toBeNull();
-    expect(promotedLabel(row({ addedBy: "Alex" }))).toBeNull();
+  it("never credits a scan to whoever took the photo", () => {
+    expect(provenance(row({ source: "scan", addedBy: "Alex" }))).toBe("from the whiteboard");
+    expect(provenance(row({ addedBy: "Alex" }))).toBe("from the whiteboard");
+  });
+
+  it("falls back to where it came from without a name", () => {
+    expect(provenance(row({ source: "room" }))).toBe("from the room");
+    expect(provenance(row({ source: "manual" }))).toBe("added manually");
   });
 });
