@@ -377,6 +377,15 @@ describe("session writes: organisers and the room", () => {
     binned: false,
   });
 
+  // models.py CatalogueEntry.
+  const CREEP = {
+    id: "creep",
+    display: "Creep - Radiohead",
+    title: "Creep",
+    artist: "Radiohead",
+    page: 12,
+  };
+
   // Mirrors adds.ts.
   const roomRow = (uid: string, overrides: Doc = {}): Doc => ({
     uid,
@@ -389,7 +398,7 @@ describe("session writes: organisers and the room", () => {
     status: "confirmed",
     method: "none",
     confidence: 1,
-    match: { title: "Creep", page: 12 },
+    match: CREEP,
     alternatives: [],
     explanation: "Added manually",
     removed: false,
@@ -463,6 +472,17 @@ describe("session writes: organisers and the room", () => {
       roomRow("x", { raw_title: "x".repeat(201) }),
       roomRow("x", { addedBy: "x".repeat(61) }),
       roomRow("x", { notes: "x".repeat(121) }),
+      roomRow("x", { explanation: "x".repeat(101) }),
+      roomRow("x", { alternatives: [{ entry: CREEP, title_score: 1 }] }),
+      roomRow("x", { status: "x".repeat(50) }),
+      roomRow("x", { method: "bogus" }),
+      roomRow("x", { confidence: "high" }),
+      roomRow("x", { raw_page: "12" }),
+      roomRow("x", { crossed_out: "no" }),
+      roomRow("x", { match: "Creep" }),
+      roomRow("x", { match: { ...CREEP, lyrics: "x" } }),
+      roomRow("x", { match: { ...CREEP, display: "x".repeat(301) } }),
+      roomRow("x", { match: { ...CREEP, artist: "x".repeat(201) } }),
       roomRow("not-x"),
     ];
     for (const row of bad) await assertFails(addRequest(anonymous, "x", row));
@@ -482,6 +502,46 @@ describe("session writes: organisers and the room", () => {
   it("refuses a room request missing from requestsOrder", async () => {
     const { anonymous } = contexts();
     await assertFails(write(anonymous, { "rows.a": roomRow("a") }));
+  });
+
+  it("caps a night at 300 rows, for organisers too", async () => {
+    const uids = Array.from({ length: 300 }, (_, i) => `r${i}`);
+    await seed((adminDb) =>
+      setDoc(
+        doc(adminDb, "sessions", ID),
+        session({
+          rows: Object.fromEntries(uids.map((uid) => [uid, existing(uid)])),
+          requestsOrder: uids,
+          createdAt: hoursFromNow(0),
+        }),
+      ),
+    );
+    const { anonymous } = contexts();
+    await assertFails(addRequest(anonymous, "one-more"));
+    await assertFails(addRequest(db, "one-more"));
+    await assertSucceeds(write(db, { "rows.r0.played": true }));
+  });
+
+  it("caps one tune's voters, however many a write brings", async () => {
+    const full = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`v${i}`, true]));
+    await seed((adminDb) =>
+      updateDoc(doc(adminDb, "sessions", ID), { votes: { r1: full, r2: { asker: true } } }),
+    );
+    const { anonymous } = contexts();
+    await assertFails(vote(anonymous, "r1", true));
+    await assertFails(write(anonymous, { "votes.r2": { ...full, asker: true } }));
+    await assertSucceeds(vote(anonymous, "r2", true));
+  });
+
+  it("counts the right tune when two have the same voters", async () => {
+    await seed((adminDb) =>
+      updateDoc(doc(adminDb, "sessions", ID), {
+        votes: { r1: { asker: true }, r2: { asker: true } },
+      }),
+    );
+    const { anonymous } = contexts();
+    await assertSucceeds(vote(anonymous, "r2", true));
+    await assertSucceeds(vote(anonymous, "r2", false));
   });
 
   it("refuses every other room write", async () => {

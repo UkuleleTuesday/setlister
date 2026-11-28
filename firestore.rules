@@ -124,15 +124,43 @@ service cloud.firestore {
         && row.removed == false && row.played == false && row.binned == false
         && row.raw_title is string && row.raw_title.size() <= 200
         && row.addedBy is string && row.addedBy.size() <= 60
-        && (row.notes == null || (row.notes is string && row.notes.size() <= 120));
+        && (row.notes == null || (row.notes is string && row.notes.size() <= 120))
+        // The rest of an add from the songbook (adds.ts), so a request can't
+        // fill the night's 1 MiB document on its own (#154).
+        && (row.get('raw_page', null) == null || row.raw_page is number)
+        && row.get('crossed_out', false) is bool
+        && row.get('status', 'confirmed') in ['confirmed', 'needs_review', 'conflict', 'unmatched']
+        && row.get('method', 'none') in ['high_confidence', 'page_recovery', 'title_only', 'conflict', 'none']
+        && row.get('confidence', 1) is number
+        && row.get('alternatives', []) is list && row.get('alternatives', []).size() == 0
+        && row.get('explanation', '') is string && row.get('explanation', '').size() <= 100
+        && isCatalogueEntry(row.get('match', null));
     }
 
-    // Who voted inside a row stays on trust.
+    // models.py CatalogueEntry: a field added there needs its entry here, or
+    // every room request fails.
+    function isCatalogueEntry(m) {
+      return m == null || (m is map
+        && m.keys().hasOnly(['id', 'display', 'title', 'artist', 'page'])
+        && m.get('id', '') is string && m.get('id', '').size() <= 100
+        && m.get('display', '') is string && m.get('display', '').size() <= 300
+        && m.get('title', '') is string && m.get('title', '').size() <= 200
+        && (m.get('artist', null) == null || (m.artist is string && m.artist.size() <= 200))
+        && (m.get('page', null) == null || m.page is number));
+    }
+
+    // Who voted inside a row stays on trust, but one tune's voters are capped,
+    // as the rows are, so votes can't fill the document either (#154). Values
+    // new since before are the one tune's voters after this write.
     function roomVotesOk(before, after) {
-      let v = after.get('votes', {}).diff(before.get('votes', {}));
+      let was = before.get('votes', {});
+      let now = after.get('votes', {});
+      let v = now.diff(was);
+      let changed = now.values().removeAll(was.values());
       return v.removedKeys().size() == 0
         && v.affectedKeys().size() <= 1
-        && v.affectedKeys().hasOnly(after.rows.keys());
+        && v.affectedKeys().hasOnly(after.rows.keys())
+        && (changed.size() == 0 || (changed.size() == 1 && changed[0].size() <= 100));
     }
 
     match /{document=**} {
@@ -150,6 +178,8 @@ function isValidSession(id) {
     && d.keys().hasOnly(['v', 'rows', 'upNextOrder', 'requestsOrder', 'edition', 'createdBy', 'listed', 'blurb', 'requestsOpen', 'requestsOpensAt', 'requestsClosesAt', 'votes', 'createdAt', 'updatedAt'])
     && d.v == 1
     && d.rows is map
+    // Far above any real night, and below Firestore's 1 MiB per document (#154).
+    && d.rows.size() <= 300
     && d.upNextOrder is list
     && d.requestsOrder is list
     && d.createdAt is timestamp
