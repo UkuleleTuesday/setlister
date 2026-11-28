@@ -35,7 +35,7 @@ test("a scan adds confident rows and reviews the rest", async ({ phone, parseRow
     },
   ];
   const page = await phone();
-  const id = await startSession(page);
+  await startSession(page);
 
   // The camera button opens the OS picker, so feed the hidden input directly.
   await page.locator("#photo-input").setInputFiles({
@@ -48,9 +48,6 @@ test("a scan adds confident rows and reviews the rest", async ({ phone, parseRow
   await expect(review).toBeVisible();
   await expect(page.locator("#review-rows").getByRole("listitem")).toHaveCount(1);
   await expect(page.locator("#review-confirm")).toHaveText("Add 1 to Requests");
-  // Wait for the confident row's push to land: confirming between that push
-  // and its snapshot loses the reviewed row (#153). Drop once that's fixed.
-  await expect.poll(() => storedRowCount(id)).toBe(1);
   await page.locator("#review-confirm").tap();
   await expect(review).toBeHidden();
 

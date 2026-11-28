@@ -425,9 +425,14 @@ function attachListener(db: Firestore, fx: Fx): void {
   );
 }
 
+// A snapshot that lands while an edit waits for its push predates that edit:
+// applied as is, it would wipe the edit, and the push would find nothing to
+// send (#153). So the edit is replayed on top, and still pushed.
 function applyRemote(remote: unknown): void {
-  lastRemote = deepCopy(rawSyncFields(remote));
-  applyState?.(deserialize(remote));
+  const fields = deepCopy(rawSyncFields(remote));
+  const shown = pendingState ? rebase(lastRemote, serialize(pendingState), fields) : fields;
+  lastRemote = fields;
+  applyState?.(deserialize(shown));
   sessionCreatedAt = readCreatedAt(remote) ?? sessionCreatedAt;
   emitMeta(remote);
 }
@@ -511,12 +516,11 @@ export function notifyLocalChange(state: LocalState): void {
 
 async function flushPush(): Promise<void> {
   if (!sessionId || !pendingState) return;
-  const state = pendingState;
-  pendingState = null;
-
-  const current = serialize(state);
   const { db, fx } = await getFirestore();
-  if (!sessionId) return; // left while awaiting the SDK
+  // Taken only now, so a snapshot landing during the await still rebases it.
+  if (!sessionId || !pendingState) return;
+  const current = serialize(pendingState);
+  pendingState = null;
 
   const updates = diff(lastRemote, current, fx);
   if (!updates) return;
@@ -531,6 +535,35 @@ async function flushPush(): Promise<void> {
   } catch (err) {
     emitStatus({ status: "error", error: err });
   }
+}
+
+/**
+ * `remote` with `local`'s changes since `base` replayed on top: the same
+ * granularity diff() pushes (whole rows and order arrays, single vote leaves).
+ */
+export function rebase(base: SyncFields | null, local: SyncFields, remote: SyncFields): SyncFields {
+  const out = deepCopy(remote);
+  const was = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const baseRows = base?.rows || {};
+  for (const uid of new Set([...Object.keys(baseRows), ...Object.keys(local.rows)])) {
+    if (was(baseRows[uid], local.rows[uid])) continue;
+    if (uid in local.rows) out.rows[uid] = deepCopy(local.rows[uid]);
+    else delete out.rows[uid];
+  }
+  if (!was(base?.upNextOrder, local.upNextOrder)) out.upNextOrder = [...local.upNextOrder];
+  if (!was(base?.requestsOrder, local.requestsOrder)) out.requestsOrder = [...local.requestsOrder];
+  if (!was(base?.edition, local.edition)) out.edition = deepCopy(local.edition);
+  const baseVotes = base?.votes || {};
+  for (const uid of new Set([...Object.keys(baseVotes), ...Object.keys(local.votes)])) {
+    const before = baseVotes[uid] || {};
+    const after = local.votes[uid] || {};
+    for (const clientId of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      if (!!before[clientId] === !!after[clientId]) continue;
+      if (after[clientId]) out.votes[uid] = { ...out.votes[uid], [clientId]: true };
+      else if (typeof out.votes[uid] === "object") delete out.votes[uid][clientId];
+    }
+  }
+  return out;
 }
 
 export function diff(
