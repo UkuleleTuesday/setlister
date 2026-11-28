@@ -83,9 +83,6 @@
     if (row.match?.artist) parts.push(row.match.artist);
     parts.push(provenance(row));
     if (row.match) {
-      if (row.raw_title && row.raw_title !== row.match.display) {
-        parts.push(`wrote “${row.raw_title}”`);
-      }
       if (row.raw_page && row.raw_page !== row.match.page) {
         parts.push(`board says p.${row.raw_page}`);
       }
