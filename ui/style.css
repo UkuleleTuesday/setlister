@@ -1483,6 +1483,29 @@ body.room-mode .settings-toggle {
   margin: 0 0 var(--space-4);
 }
 
+/* After the room has joined in (#84): a quiet note, so the add button keeps the top. */
+.support-note {
+  margin: var(--space-4) 0 0;
+}
+.support-note .eyebrow,
+.support-note-text {
+  margin: 0;
+}
+.support-note-text {
+  margin-top: var(--space-1);
+  line-height: 1.4;
+}
+.support-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-8);
+  margin-top: var(--space-4);
+}
+.support-note-actions a {
+  text-decoration: none;
+}
+
 /* --- Past nights: the recap, and its edit mode --------------------------- */
 .recap-note {
   margin: var(--space-2) 0 0;

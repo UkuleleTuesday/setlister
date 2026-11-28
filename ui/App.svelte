@@ -14,6 +14,7 @@
   import SettingsPanel from "./SettingsPanel.svelte";
   import SharePanel from "./SharePanel.svelte";
   import SongbookSheet from "./SongbookSheet.svelte";
+  import SupportNote from "./SupportNote.svelte";
   import UpNextSection from "./UpNextSection.svelte";
   import WhatsNewSheet from "./WhatsNewSheet.svelte";
   import { addFromBoard, confirmRequest, pickSong, scanBoard } from "./adds.js";
@@ -23,6 +24,7 @@
   import { organiser } from "./organiser.svelte.js";
   import { overlays } from "./overlays.svelte.js";
   import { setPlayerName } from "./player.js";
+  import { getClientId } from "./presence.js";
   import { roomWindowText, windowChipText } from "./request-window.js";
   import { leaveToHome, openSession, startSession } from "./routing.js";
   import { commitOrder, copySetlist, downloadSetlist, rowActions } from "./rows.js";
@@ -36,6 +38,8 @@
     changeVisibility,
     shareSessionLink,
   } from "./sharing.js";
+  import { features } from "./features.js";
+  import { hasTakenPart, readSupportDismissed, writeSupportDismissed } from "./support.js";
   import { view } from "./view.svelte.js";
   import { organiserStatus } from "./organiser-status.svelte.js";
   import {
@@ -87,6 +91,21 @@
       organiserStatus.isOrganiser,
   );
   const roomName = $derived(night.name.trim());
+
+  let supportDismissed = $state(readSupportDismissed());
+  const showSupport = $derived(
+    features.supportNote &&
+      view.room &&
+      !!session.id &&
+      supportDismissed !== session.id &&
+      hasTakenPart(night.votes, getClientId()),
+  );
+
+  function dismissSupport() {
+    if (!session.id) return;
+    supportDismissed = session.id;
+    writeSupportDismissed(session.id);
+  }
 
   // Once the link shuts, don't leave sheets offering taps that can't land.
   $effect(() => {
@@ -326,6 +345,10 @@
             </span>
           </div>
         </div>
+
+        {#if showSupport}
+          <SupportNote ondismiss={dismissSupport} />
+        {/if}
 
         <!-- No `hidden` here: it would override the mode CSS. -->
         <div class="fresh-intro">
