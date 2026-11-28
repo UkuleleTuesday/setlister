@@ -5,7 +5,7 @@ export const features = {
   unlistedSessions: false,
   /** Runner-up matches as one-tap chips in scan review, on rows that aren't a clean match. */
   reviewSuggestions: true,
-  /** Copy and Download on Up next and the recap. Off until export matches the live-gig lists (#91). */
+  /** Copy and Download on Up next and the recap. Off: needs a rework, and may go for a Firestore sync (#265). */
   exportButtons: false,
   /** The room's Buy Me a Coffee note, after someone has asked for or backed a tune (#84). */
   supportNote: true,
