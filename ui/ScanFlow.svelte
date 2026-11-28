@@ -1,22 +1,20 @@
-<!--
-  One phase rather than flags, so impossible mixes can't be represented. The
-  error box is the session view's (notices.session), so it sits outside it.
--->
+<!-- One phase rather than flags, so impossible mixes can't be represented. -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import ErrorText from "./ErrorText.svelte";
   import Icon from "./Icon.svelte";
   import ReviewRow from "./ReviewRow.svelte";
+  import Sheet from "./Sheet.svelte";
   import { findDuplicate, rowKey } from "./dupes.js";
   import { catalogue } from "./catalogue.svelte.js";
   import { night } from "./night.svelte.js";
-  import { notices } from "./notices.svelte.js";
   import {
     clearPendingReview,
     readPendingReview,
     savePendingReview,
     storablePhoto,
   } from "./pending-review.js";
-  import { reviewNote, scanResultMessage } from "./scan.js";
+  import { discardNote, reviewNote, scanResultMessage } from "./scan.js";
   import { session } from "./session.svelte.js";
   import type { CatalogueEntry, Row } from "./types.js";
 
@@ -66,6 +64,9 @@
   // Deep state: remove/restore and corrections edit rows in place.
   let entries: Row[] = $state([]);
   let result = $state("");
+  // By the photo it's about: a field error (DESIGN.md › Feedback).
+  let scanError = $state("");
+  let discarding = $state(false);
   let storedPhoto = $state<string | null>(null);
   let statusIndex = $state(0);
 
@@ -163,7 +164,7 @@
     const url = URL.createObjectURL(file);
     const photo = storablePhoto(file);
     phase = { kind: "scanning", imageUrl: url };
-    notices.session.clear();
+    scanError = "";
     result = "";
     statusIndex = 0;
     statusTimer = setInterval(() => {
@@ -204,7 +205,7 @@
         release(url);
         phase = { kind: "idle" };
         if (endedBy === "timeout") {
-          notices.session.show("That scan took too long. Check your signal and snap it again.");
+          scanError = "That scan took too long. Check your signal and snap it again.";
         } else if (endedBy === "cancel") {
           flashResult("Scan cancelled. Nothing was added.");
         }
@@ -212,11 +213,10 @@
         // A fetch that never reached the server is a TypeError ("Failed to
         // fetch"). Server errors carry a user-facing message.
         phase = { kind: "failed", imageUrl: url };
-        notices.session.show(
+        scanError =
           err instanceof TypeError
-            ? "Couldn't reach the server. Check your signal and try again."
-            : (err as Error).message,
-        );
+            ? "Couldn’t reach the server. Check your signal and try again."
+            : (err as Error).message;
       }
     } finally {
       clearTimeout(timeout);
@@ -234,13 +234,9 @@
     onConfirm(keep);
   }
 
-  // One stray tap shouldn't silently throw away the flagged rows.
-  function cancelReview() {
-    if (phase.kind !== "reviewing") return;
-    const message = phase.autoAdded
-      ? "Discard the rows still needing a check? The clear matches already added stay in Requests."
-      : "Discard this scan?";
-    if (confirm(message)) closeReview();
+  function discardReview() {
+    discarding = false;
+    closeReview();
   }
 
   function setMatch(row: Row, entry: CatalogueEntry) {
@@ -295,7 +291,7 @@
       </div>
     </div>
   </div>
-  <div id="error" class="error" hidden={!notices.session.text}>{notices.session.text}</div>
+  <ErrorText id="error" hidden={!scanError}>{scanError}</ErrorText>
 </section>
 <section id="review" hidden={phase.kind !== "reviewing"} bind:this={reviewSection}>
   <h2 class="eyebrow">Review scan</h2>
@@ -326,6 +322,27 @@
     >
       <Icon name="add" /><span class="btn-label">Add {kept} to Requests</span>
     </button>
-    <button id="review-cancel" class="btn btn-soft" onclick={cancelReview}>Cancel</button>
+    <!-- One stray tap shouldn't silently throw away the flagged rows. -->
+    <button
+      id="review-cancel"
+      class="btn btn-soft"
+      onclick={() => (kept ? (discarding = true) : closeReview())}
+    >
+      Cancel
+    </button>
   </div>
 </section>
+{#if discarding && phase.kind === "reviewing"}
+  <Sheet id="discard-sheet" labelledby="discard-title" onclose={() => (discarding = false)}>
+    <h2 id="discard-title">Discard this scan?</h2>
+    <p class="note">{discardNote(kept, phase.autoAdded)}</p>
+    <div class="actions">
+      <button id="discard-confirm" class="btn btn-danger" onclick={discardReview}>
+        Discard scan
+      </button>
+      <button id="discard-keep" class="btn btn-soft" onclick={() => (discarding = false)}>
+        Keep checking
+      </button>
+    </div>
+  </Sheet>
+{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorText from "./ErrorText.svelte";
   import Icon from "./Icon.svelte";
   import { devTools } from "./dev-tools.svelte.js";
   import { night } from "./night.svelte.js";
@@ -100,7 +101,7 @@
         />
       </label>
       {#if organiserLinkBad}
-        <p class="error" role="alert">That doesn’t look like an organiser link.</p>
+        <ErrorText>That doesn’t look like an organiser link.</ErrorText>
       {/if}
       <div class="actions">
         <button

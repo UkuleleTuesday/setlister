@@ -1,6 +1,7 @@
 <!-- routing.ts creates the session behind `onStart`: this sheet never writes to Firestore. -->
 <script lang="ts">
   import BlurbField from "./BlurbField.svelte";
+  import ErrorText from "./ErrorText.svelte";
   import Icon from "./Icon.svelte";
   import Sheet from "./Sheet.svelte";
   import { catalogue } from "./catalogue.svelte.js";
@@ -156,7 +157,7 @@
   <div id="new-session-notice" class="note planned-notice" hidden={!blocked}>
     {planned ? plannedSessionMessage(planned) : ""}
   </div>
-  <div id="new-session-error" class="error" hidden={!error}>{error}</div>
+  <ErrorText id="new-session-error" hidden={!error}>{error}</ErrorText>
   <div class="actions">
     <!-- The first create lazy-loads Firestore, hence the spinner. -->
     <button

@@ -33,7 +33,7 @@ export type SyncStatus =
   | { status: "connected"; id: string }
   | { status: "expired"; id: string | null }
   | { status: "left" }
-  | { status: "error"; error: unknown };
+  | { status: "writeFailed"; error: unknown };
 
 /** An updateDoc payload: dotted field paths to values or sentinels. */
 export type Updates = Record<string, unknown>;
@@ -397,32 +397,26 @@ export function leaveSession(): void {
 function attachListener(db: Firestore, fx: Fx): void {
   if (!sessionId) return;
   const ref = fx.doc(db, "sessions", sessionId);
-  unsubscribe = fx.onSnapshot(
-    ref,
-    (snap) => {
-      // Skip the echo of our own optimistic writes: it could clobber newer
-      // local state.
-      if (snap.metadata.hasPendingWrites) return;
+  unsubscribe = fx.onSnapshot(ref, (snap) => {
+    // Skip the echo of our own optimistic writes: it could clobber newer
+    // local state.
+    if (snap.metadata.hasPendingWrites) return;
 
-      if (!snap.exists()) {
-        // Rules deny client deletes, but say so rather than silently stop syncing.
-        const goneId = sessionId;
-        teardown();
-        emitStatus({ status: "expired", id: goneId });
-        return;
-      }
+    if (!snap.exists()) {
+      // Rules deny client deletes, but say so rather than silently stop syncing.
+      const goneId = sessionId;
+      teardown();
+      emitStatus({ status: "expired", id: goneId });
+      return;
+    }
 
-      const remote = snap.data();
-      if (gestureActive) {
-        deferredSnapshot = remote;
-        return;
-      }
-      applyRemote(remote);
-    },
-    (err) => {
-      emitStatus({ status: "error", error: err });
-    },
-  );
+    const remote = snap.data();
+    if (gestureActive) {
+      deferredSnapshot = remote;
+      return;
+    }
+    applyRemote(remote);
+  });
 }
 
 // A snapshot that lands while an edit waits for its push predates that edit:
@@ -527,13 +521,15 @@ async function flushPush(): Promise<void> {
 
   updates.updatedAt = fx.serverTimestamp();
   // Optimistic: the echo snapshot is skipped, so lastRemote advances here.
+  // A refused write needs no undo: Firestore follows it with a snapshot of
+  // the doc as it was, which applyRemote() takes.
   lastRemote = deepCopy(current);
 
   try {
     const ref = fx.doc(db, "sessions", sessionId);
     await fx.updateDoc(ref, updates);
   } catch (err) {
-    emitStatus({ status: "error", error: err });
+    emitStatus({ status: "writeFailed", error: err });
   }
 }
 

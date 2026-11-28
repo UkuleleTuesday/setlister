@@ -1,8 +1,7 @@
 import type { Page } from "@playwright/test";
 import { bySong } from "./api.js";
 import { features } from "../features.js";
-import { firebaseConfig } from "../firebase-config.js";
-import { expect, storedRowCount, test } from "./fixtures.js";
+import { expect, seedSession, storedRowCount, test } from "./fixtures.js";
 import { addByName, startSession } from "./steps.js";
 
 // A 1x1 PNG: small enough that downscale.ts sends it as is.
@@ -140,41 +139,13 @@ test("review: remove and restore, correct a song, check the photo", async ({
   await expect(requests.filter({ hasText: "Jolene" })).toBeVisible();
 });
 
-// An unlisted night, so it doesn't stop New session.
-async function seedUnlistedSession(id: string) {
-  const now = { timestampValue: new Date().toISOString() };
-  const empty = { arrayValue: {} };
-  const res = await fetch(
-    `http://127.0.0.1:8081/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/sessions?documentId=${id}`,
-    {
-      method: "POST",
-      headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fields: {
-          v: { integerValue: "1" },
-          rows: { mapValue: {} },
-          upNextOrder: empty,
-          requestsOrder: empty,
-          edition: { nullValue: null },
-          createdBy: { stringValue: "Alex" },
-          listed: { booleanValue: false },
-          votes: { mapValue: {} },
-          createdAt: now,
-          updatedAt: now,
-        },
-      }),
-    },
-  );
-  if (!res.ok) throw new Error(`Couldn't seed the session (${res.status})`);
-}
-
 // Back held down can skip straight from one night to another, past home.
 test("a scan still running when you switch nights lands in neither", async ({
   phone,
   parseRows,
 }) => {
   const other = "quiet-banjo";
-  await seedUnlistedSession(other);
+  await seedSession(other);
   const page = await phone();
   await page.goto(`/?session=${other}`);
   // Joined, or the join lands after the tap and reopens the night.
@@ -276,11 +247,13 @@ test("a flagged copy of a listed song arrives removed, and cancel asks first", a
   await expect(first.locator(".dup-note")).toHaveText("Already in Requests");
   await expect(page.locator("#review-confirm")).toHaveText("Add 1 to Requests");
 
-  page.once("dialog", (dialog) => dialog.dismiss());
   await page.locator("#review-cancel").tap();
+  await expect(page.locator("#discard-sheet")).toContainText("1 tune still to check goes.");
+  await page.locator("#discard-keep").tap();
+  await expect(page.locator("#discard-sheet")).toBeHidden();
   await expect(page.locator("#review")).toBeVisible();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#review-cancel").tap();
+  await page.locator("#discard-confirm").tap();
   await expect(page.locator("#review")).toBeHidden();
   // Empty #add has no height, so check the flag, not visibility.
   await expect(page.locator("#add")).not.toHaveAttribute("hidden");

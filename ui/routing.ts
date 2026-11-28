@@ -13,7 +13,7 @@ import { persist } from "./save.js";
 import { isValidSessionId } from "./session-id.js";
 import { linkNow, readSync, session } from "./session.svelte.js";
 import * as sync from "./sync.js";
-import { loseOrganiserAccess } from "./organiser.svelte.js";
+import { checkAccessAfterRefusal } from "./organiser.svelte.js";
 import { view } from "./view.svelte.js";
 
 export function currentRouteId(): string | null {
@@ -122,9 +122,8 @@ export async function startSession({ createdAt, listed, editionId, blurb }: NewS
       blurb,
     });
   } catch (err) {
-    if (sync.isPermissionDenied(err)) {
+    if (sync.isPermissionDenied(err) && (await checkAccessAfterRefusal())) {
       overlays.newSession = false;
-      loseOrganiserAccess();
     }
     throw err;
   }

@@ -1,7 +1,6 @@
 // Metadata goes by sync's own writes, never the debounced row push.
 
-import { notices } from "./notices.svelte.js";
-import { loseOrganiserAccess } from "./organiser.svelte.js";
+import { checkAccessAfterRefusal } from "./organiser.svelte.js";
 import { readSync, session } from "./session.svelte.js";
 import { buildSessionUrl, offerLink } from "./share-link.js";
 import * as sync from "./sync.js";
@@ -18,33 +17,28 @@ export async function shareSessionLink(): Promise<boolean> {
 }
 
 export async function changeVisibility(listed: boolean) {
-  await metadataWrite("the session’s visibility", () => sync.setSessionListed(listed));
+  await metadataWrite(() => sync.setSessionListed(listed));
 }
 
 export async function changeBlurb(text: string) {
-  await metadataWrite("the note for the room", () => sync.setSessionBlurb(text));
+  await metadataWrite(() => sync.setSessionBlurb(text));
 }
 
 export async function changeRequestsMode(mode: RequestsSwitch) {
-  await metadataWrite("the request link", () => sync.setRequestsMode(mode));
+  await metadataWrite(() => sync.setRequestsMode(mode));
 }
 
 // The panel sends both times, so one save can't clear the other.
 export async function changeRequestsWindow(times: { opensAt: Date | null; closesAt: Date | null }) {
-  await metadataWrite("the request window", () => sync.setRequestsWindow(times));
+  await metadataWrite(() => sync.setRequestsWindow(times));
 }
 
-async function metadataWrite(what: string, write: () => Promise<void>) {
-  notices.session.clear();
+// Each control says it failed, under itself (DESIGN.md › Feedback).
+async function metadataWrite(write: () => Promise<void>) {
   try {
     await write();
   } catch (err) {
-    if (sync.isPermissionDenied(err)) {
-      loseOrganiserAccess();
-    } else {
-      const reason = err instanceof Error ? err.message : String(err);
-      notices.session.show(`Couldn’t change ${what}: ${reason}`);
-    }
+    if (sync.isPermissionDenied(err)) await checkAccessAfterRefusal();
     throw err;
   }
   // Sync applied the write locally; don't wait a round trip for the snapshot.

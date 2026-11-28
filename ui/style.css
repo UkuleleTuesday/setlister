@@ -175,6 +175,11 @@ button:not(:disabled):active {
   color: var(--accent);
   background: var(--accent-soft);
 }
+/* Only a confirm's verb, for work nobody can get back. */
+.btn-danger {
+  color: var(--on-accent);
+  background: var(--conflict);
+}
 /* The one action on an --accent-fill surface. */
 .btn-on-accent {
   color: var(--accent);
@@ -975,12 +980,21 @@ main {
 }
 
 .error {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
   margin-top: var(--space-5);
   padding: var(--space-4);
   border-radius: var(--radius-sm);
   background: var(--conflict-soft);
   color: var(--conflict);
   font-size: var(--text-md);
+}
+.error .icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  margin-top: 0.05em;
 }
 
 #upnext h2,
@@ -1316,6 +1330,10 @@ h2#past-heading {
 .flash-note {
   margin: var(--space-4) 0 0;
   text-align: center;
+}
+/* Left, like every error: an icon beside centred, wrapping text drifts. */
+.flash-note.error {
+  text-align: left;
 }
 #add-feedback {
   margin: 0 0 var(--space-4);

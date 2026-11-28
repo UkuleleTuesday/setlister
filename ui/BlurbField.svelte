@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorText from "./ErrorText.svelte";
   import { BLURB_MAX } from "./session-index.js";
 
   let {
@@ -45,4 +46,4 @@
 <p class="note" id="{id}-help">
   {help}{#if left <= 20}<span class="blurb-left"> {left} left.</span>{/if}
 </p>
-{#if error}<p class="error">{error}</p>{/if}
+{#if error}<ErrorText>{error}</ErrorText>{/if}

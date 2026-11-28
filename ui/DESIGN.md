@@ -66,6 +66,7 @@ mobile-first: phone and touch come first, desktop is a bonus.
 | `.btn` + `.btn-soft`                       | Secondary actions such as Cancel or Close, and the second big button.                             |
 | `.btn-lg`                                  | Hero actions on the page, such as Add a tune or New session. Not inside sheets.                   |
 | `.btn` + `.btn-on-accent`                  | The one action on an `--accent-fill` surface, such as Request a tune on tonight's card.           |
+| `.btn` + `.btn-danger`                     | Only a confirm's verb, for work nobody can get back. See Feedback.                                |
 | `.link-button`                             | Text-only actions inline with content. The hit area is built in.                                  |
 | `.icon-button`                             | Round, bordered icon-only button, such as the header's share and settings. Needs an `aria-label`. |
 | `.app-header`                              | Every view's top: title stack, then actions. See Page structure.                                  |
@@ -76,8 +77,10 @@ mobile-first: phone and touch come first, desktop is a bonus.
 | `.popover`                                 | A panel under the header, anchored right below its actions. Set `width` per instance.             |
 | `Sheet.svelte`                             | Modal dialogs. Stack actions in `.actions`: primary first, then soft.                             |
 | `.field`                                   | Label, then control, then an optional `.note`.                                                    |
-| `.note`, `.error`                          | Help text and failures.                                                                           |
+| `.note`                                    | Help text.                                                                                        |
+| `ErrorText.svelte` (`.error`)              | A failure, led by the `error` icon. See Feedback.                                                 |
 | `.callout`                                 | A tinted note: a confirmation, a status, the edit-mode notice. Set its margin per use.            |
+| `.flash-note`                              | A `Notice` that retires itself, `.callout` or `.error` by its tone. See Feedback.                 |
 | `.aside`                                   | An end-of-page note that isn't content, such as the room's support note. See Asides.              |
 | `.inset-list`                              | Rows in one card, split by hairlines, for lists you open things from.                             |
 | `.date-tile` (`.date-tile-lg`)             | Small caps label over a number, leading a row: a night's weekday and day, or a tune's page.       |
@@ -162,6 +165,30 @@ Every view is `.app-header`, then `main`, in one `--page-max` column.
    label doesn't say what happens. Offer "Use default" once a value is
    overridden.
 6. **Rare settings go in a named `.disclosure`**, collapsed by default.
+
+### Feedback
+
+1. **Two tones.** Info is `.callout`: what a tap did, or why it couldn't.
+   Error is `ErrorText` (`.error`), led by the `error` icon: something failed
+   or can't happen. No success tone: the change shows itself. No warning tone:
+   orange is for rows that need a look.
+2. **Pick the place by where it happened and how long it lasts.**
+   - **Field error:** under the control that failed, in its sheet.
+     `role="alert"`. Stays until the next try or edit.
+   - **Section flash:** `.flash-note` at the top of the list a tap changed,
+     from `notices.requests` or `notices.songbook`. `aria-live="polite"`.
+     Retires itself; the next one replaces it.
+   - **Page line:** `notices.session` under `.session-bar`, `notices.home`
+     under the header at home. `role="status"`. For a state, not a tap; clears
+     when it's resolved or on leaving the view. Never at the bottom of the
+     page.
+   - **Confirm:** a `Sheet`, only before losing work nobody can get back; skip
+     it when there's an undo or nothing to lose. The title asks, a `.note`
+     says what goes and what stays, `.btn-danger` names the loss, `.btn-soft`
+     keeps the work.
+3. **Copy.** What happened, then what to do: two short sentences at most.
+   Never raw error text or codes; log those with `console.warn`. Whimsical is
+   fine, errors included, as long as it stays clear.
 
 ## Exceptions
 

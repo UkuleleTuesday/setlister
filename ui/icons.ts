@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleAlert,
   ClipboardList,
   Download,
   ExternalLink,
@@ -39,7 +40,9 @@ export const ICONS = {
   bin: Trash2,
   restore: RotateCcw,
   drag: GripVertical,
+  // Needs a look (a row); `error` is something that failed.
   warn: TriangleAlert,
+  error: CircleAlert,
   camera: Camera,
   settings: Settings,
   share: Link,

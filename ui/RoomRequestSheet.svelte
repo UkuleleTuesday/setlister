@@ -3,6 +3,7 @@
   tune for everyone. adds.ts commits the answer, guards included.
 -->
 <script lang="ts">
+  import ErrorText from "./ErrorText.svelte";
   import { getAnonName } from "./presence.js";
   import { onMount } from "svelte";
   import Sheet from "./Sheet.svelte";
@@ -91,7 +92,7 @@
       />
     </label>
   </div>
-  <div id="room-request-error" class="error" hidden={!error}>{error}</div>
+  <ErrorText id="room-request-error" hidden={!error}>{error}</ErrorText>
   <div class="actions">
     <button
       id="room-request-confirm"

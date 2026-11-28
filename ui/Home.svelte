@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorText from "./ErrorText.svelte";
   import Icon from "./Icon.svelte";
   import { features } from "./features.js";
   import { history, loadHistory } from "./history.svelte.js";
@@ -135,7 +136,7 @@
   {/each}
 {/snippet}
 
-<div id="home-error" class="error" hidden={!notices.home.text}>{notices.home.text}</div>
+<ErrorText id="home-error" role="status" hidden={!notices.home.text}>{notices.home.text}</ErrorText>
 
 <p class="home-intro">Ask for tunes and follow the night’s setlist.</p>
 

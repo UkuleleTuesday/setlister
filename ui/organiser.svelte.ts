@@ -93,12 +93,38 @@ export function reloadToRegister(): void {
   location.reload();
 }
 
-/** After a denied write: the key changed. */
-export function loseOrganiserAccess(): void {
-  if (!organiserStatus.isOrganiser) return;
+/**
+ * After a write the rules refused: true if that was lost access, and this
+ * phone is now a room phone. Every refusal reads as permission-denied, so a
+ * rules gap (a field shipped before its rules entry) would otherwise pass
+ * for a changed key and demote everyone who tried.
+ */
+export async function checkAccessAfterRefusal(): Promise<boolean> {
+  if (!organiserStatus.isOrganiser || !(await accessRevoked())) return false;
+  loseOrganiserAccess();
+  return true;
+}
+
+// The rules never reveal the current key, so the only test is re-registering
+// with this phone's own: it passes only while that key is current.
+async function accessRevoked(): Promise<boolean> {
+  const [{ auth }, { db, fx }] = await Promise.all([getAuth(), getFirestore()]);
+  if (!auth.currentUser) return true;
+  const row = await fx.getDoc(fx.doc(db, "organisers", auth.currentUser.uid));
+  if (!row.exists()) return true;
+  try {
+    await writeRow(row.data().key, row.data().name);
+    return false;
+  } catch (err) {
+    if (sync.isPermissionDenied(err)) return true;
+    throw err;
+  }
+}
+
+function loseOrganiserAccess(): void {
   setOrganiser(false);
   const message = "Organiser access has changed. Tap the latest organiser link.";
-  notices.requests.show(message);
+  notices.session.show(message);
   notices.home.show(message);
   sync.refresh().catch(() => {});
 }

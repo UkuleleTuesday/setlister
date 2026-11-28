@@ -74,11 +74,13 @@
   </p>
   <p
     id="add-feedback"
-    class="flash-note callout"
+    class={["flash-note", notices.requests.tone === "error" ? "error" : "callout"]}
     aria-live="polite"
     hidden={!notices.requests.text}
   >
-    {notices.requests.text}
+    {#if notices.requests.tone === "error"}<Icon name="error" />{/if}<span>
+      {notices.requests.text}
+    </span>
   </p>
   <ul id="requests-rows">
     {#each sorted as row (row.uid)}

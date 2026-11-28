@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { planScan, requestParse, reviewNote, scanResultMessage } from "../scan.js";
+import { discardNote, planScan, requestParse, reviewNote, scanResultMessage } from "../scan.js";
 import type { Row } from "../types.js";
 import { row, song } from "./fixtures.js";
 
@@ -105,6 +105,15 @@ describe("scanResultMessage", () => {
     expect(scanResultMessage(0, 2)).toBe("Nothing new. Everything on the board is already listed.");
     expect(scanResultMessage(0, 0)).toBe(
       "Couldn't read any songs off that photo. Try a closer, straighter shot.",
+    );
+  });
+});
+
+describe("discardNote", () => {
+  it("says what goes, and that the clear matches stay", () => {
+    expect(discardNote(1, 0)).toBe("1 tune still to check goes.");
+    expect(discardNote(3, 5)).toBe(
+      "3 tunes still to check go. The clear matches already in Requests stay.",
     );
   });
 });

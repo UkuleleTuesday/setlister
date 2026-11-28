@@ -62,6 +62,32 @@ export async function storedLists(
 
 const DOCS = `${EMULATOR}/v1/projects/${PROJECT}/databases/(default)/documents`;
 
+/** An unlisted night, so it doesn't stop New session. `extra` fields go in as REST values. */
+export async function seedSession(id: string, extra: Record<string, unknown> = {}): Promise<void> {
+  const now = { timestampValue: new Date().toISOString() };
+  const empty = { arrayValue: {} };
+  const res = await fetch(`${DOCS}/sessions?documentId=${id}`, {
+    method: "POST",
+    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fields: {
+        v: { integerValue: "1" },
+        rows: { mapValue: {} },
+        upNextOrder: empty,
+        requestsOrder: empty,
+        edition: { nullValue: null },
+        createdBy: { stringValue: "Alex" },
+        listed: { booleanValue: false },
+        votes: { mapValue: {} },
+        createdAt: now,
+        updatedAt: now,
+        ...extra,
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`Couldn't seed the session (${res.status})`);
+}
+
 export async function setOrganiserKey(key: string): Promise<void> {
   const res = await fetch(`${DOCS}/clubConfig/organiserKey`, {
     method: "PATCH",
