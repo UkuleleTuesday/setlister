@@ -117,3 +117,30 @@ test("days before the night, the room hears when requests open, not that they're
   await expect(note).toBeVisible();
   await expect(note).toHaveText(/^Requests open tomorrow at .+\.$/);
 });
+
+test("the coffee note waits until the room has asked for a tune, and Not now holds", async ({
+  phone,
+}) => {
+  const organiser = await phone();
+  const id = await openForRequests(organiser);
+  await addByName(organiser, "Jolene", { name: "Alex" });
+  await expect(organiser.locator("#support-note")).toHaveCount(0);
+
+  const room = await phone({ room: true });
+  await joinRoom(room, id);
+  await expect(room.locator("#support-note")).toHaveCount(0);
+
+  await addByName(room, "Let It Be", { name: "Sam" });
+  const note = room.locator("#support-note");
+  await expect(note).toBeVisible();
+  await expect(note.getByRole("link", { name: "Buy us a coffee" })).toHaveAttribute(
+    "href",
+    "https://buymeacoffee.com/ukuleletuesday",
+  );
+
+  await note.getByRole("button", { name: "Not now" }).tap();
+  await expect(note).toHaveCount(0);
+  await room.reload();
+  await expect(room.locator("#room-window")).toHaveText(/requests open/i);
+  await expect(room.locator("#support-note")).toHaveCount(0);
+});
