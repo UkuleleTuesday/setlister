@@ -24,7 +24,8 @@
     catalogueStatus: CatalogueStatus;
     upNext: Row[];
     requests: Row[];
-    onShowPhoto: () => void;
+    /** Absent when a restored review lost its photo. */
+    onShowPhoto?: () => void;
     onSetMatch: (entry: CatalogueEntry) => void;
     onToggleRemoved: () => void;
   } = $props();
@@ -75,7 +76,7 @@
       <div class="row-top">
         <span class="match-title">
           {(row.match ? row.match.display : `“${row.raw_title}”`) +
-            (flagged ? " " : "")}{#if flagged}<button
+            (flagged ? " " : "")}{#if flagged && onShowPhoto}<button
               type="button"
               class="warn-icon"
               title={`${reason}. Tap to see the photo`}
@@ -83,7 +84,9 @@
               onclick={onShowPhoto}
             >
               <Icon name="warn" />
-            </button>{/if}
+            </button>{:else if flagged}<span class="warn-icon" role="img" aria-label={reason}>
+              <Icon name="warn" />
+            </span>{/if}
         </span>{#if row.match}<span class="page-badge">p.{row.match.page}</span>{/if}
       </div>
       <div class="raw">{raw}</div>

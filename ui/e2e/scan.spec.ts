@@ -327,3 +327,37 @@ test("leaving the session drops a review in progress", async ({ phone, parseRows
   await expect(page.locator("#review")).toBeHidden();
   await expect(page.locator("#requests-rows").getByRole("listitem")).toHaveCount(0);
 });
+
+test("a review survives a reload as it was left, and is gone once done", async ({
+  phone,
+  parseRows,
+}) => {
+  parseRows.current = [parsed("Lean on Me", "needs_review"), parsed("x", "unmatched", "Jolly")];
+  const page = await phone();
+  await startSession(page);
+  await snap(page);
+  const rows = page.locator("#review-rows > li");
+  await rows.nth(1).getByRole("button", { name: "Remove row" }).tap();
+  // The photo is saved after the rows, so the reload could beat it.
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("setlister.review.v1")!).photo))
+    .toMatch(/^data:image\//);
+
+  await page.reload();
+  await expect(page.locator("#review")).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toHaveClass(/removed/);
+  await expect(page.locator("#review-confirm")).toHaveText("Add 1 to Requests");
+  await expect(page.locator("#camera-button")).toBeDisabled();
+  await rows.nth(0).locator(".warn-icon").tap();
+  await expect(page.locator("#photo-lightbox-img")).toHaveAttribute("src", /^data:image\//);
+  await page.locator("#photo-lightbox").tap();
+
+  await page.locator("#review-confirm").tap();
+  await expect(page.locator("#review")).toBeHidden();
+  const id = new URL(page.url()).searchParams.get("session")!;
+  await expect.poll(() => storedRowCount(id)).toBe(1);
+  await page.reload();
+  await expect(page.locator("#requests-rows").getByRole("listitem")).toHaveCount(1);
+  await expect(page.locator("#review")).toBeHidden();
+});
