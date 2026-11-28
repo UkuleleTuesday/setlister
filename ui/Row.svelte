@@ -82,14 +82,8 @@
     const parts: string[] = [];
     if (row.match?.artist) parts.push(row.match.artist);
     parts.push(provenance(row));
-    if (row.match) {
-      if (row.raw_page && row.raw_page !== row.match.page) {
-        parts.push(`board says p.${row.raw_page}`);
-      }
-    } else {
-      // The working lists have no status stripe, so say it in words.
-      parts.push("not in the songbook");
-    }
+    // The working lists have no status stripe, so say it in words.
+    if (!row.match) parts.push("not in the songbook");
     if (row.notes) parts.push(row.notes);
     if (row.crossed_out) parts.push("crossed out");
     // Rows marked before times were recorded show none.
