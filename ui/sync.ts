@@ -33,7 +33,9 @@ export type SyncStatus =
   | { status: "connected"; id: string }
   | { status: "expired"; id: string | null }
   | { status: "left" }
-  | { status: "error"; error: unknown };
+  | { status: "reconnecting" }
+  | { status: "reconnected" }
+  | { status: "writeFailed"; error: unknown };
 
 /** An updateDoc payload: dotted field paths to values or sentinels. */
 export type Updates = Record<string, unknown>;
@@ -42,6 +44,9 @@ export type Updates = Record<string, unknown>;
 const PUSH_DEBOUNCE_MS = 300;
 
 const MAX_ID_ATTEMPTS = 5;
+
+// The last repeats until a listener comes back.
+const RELISTEN_DELAYS_MS = [2000, 5000, 15000, 30000];
 
 // --- Module state ----------------------------------------------------------
 let sessionId: string | null = null;
@@ -52,6 +57,9 @@ let applyState: ApplyState | null = null;
 
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingState: LocalState | null = null;
+
+let relistenTimer: ReturnType<typeof setTimeout> | null = null;
+let relistenAttempts = 0;
 
 // During drags and swipes a snapshot is stashed until release, so a re-render
 // can't yank the row from under the finger.
@@ -378,6 +386,11 @@ function teardown(): void {
     clearTimeout(pushTimer);
     pushTimer = null;
   }
+  if (relistenTimer) {
+    clearTimeout(relistenTimer);
+    relistenTimer = null;
+  }
+  relistenAttempts = 0;
   sessionId = null;
   lastRemote = null;
   applyState = null;
@@ -400,6 +413,10 @@ function attachListener(db: Firestore, fx: Fx): void {
   unsubscribe = fx.onSnapshot(
     ref,
     (snap) => {
+      if (relistenAttempts) {
+        relistenAttempts = 0;
+        emitStatus({ status: "reconnected" });
+      }
       // Skip the echo of our own optimistic writes: it could clobber newer
       // local state.
       if (snap.metadata.hasPendingWrites) return;
@@ -419,8 +436,18 @@ function attachListener(db: Firestore, fx: Fx): void {
       }
       applyRemote(remote);
     },
+    // Firestore ends a listener for good after an error: left alone, this
+    // phone would stop seeing everyone else's changes.
     (err) => {
-      emitStatus({ status: "error", error: err });
+      console.warn("Lost the session listener:", err);
+      unsubscribe = null;
+      const delay = RELISTEN_DELAYS_MS[Math.min(relistenAttempts, RELISTEN_DELAYS_MS.length - 1)];
+      if (!relistenAttempts) emitStatus({ status: "reconnecting" });
+      relistenAttempts++;
+      relistenTimer = setTimeout(() => {
+        relistenTimer = null;
+        attachListener(db, fx);
+      }, delay);
     },
   );
 }
@@ -527,13 +554,15 @@ async function flushPush(): Promise<void> {
 
   updates.updatedAt = fx.serverTimestamp();
   // Optimistic: the echo snapshot is skipped, so lastRemote advances here.
+  // A refused write needs no undo: Firestore follows it with a snapshot of
+  // the doc as it was, which applyRemote() takes.
   lastRemote = deepCopy(current);
 
   try {
     const ref = fx.doc(db, "sessions", sessionId);
     await fx.updateDoc(ref, updates);
   } catch (err) {
-    emitStatus({ status: "error", error: err });
+    emitStatus({ status: "writeFailed", error: err });
   }
 }
 

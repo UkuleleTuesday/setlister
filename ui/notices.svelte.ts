@@ -28,4 +28,6 @@ export const notices = {
   home: new Notice(),
   /** The session view's error line; scan failures land here too. */
   session: new Notice(),
+  /** Up top, so it's seen while the phone has stopped hearing peers. */
+  connection: new Notice(),
 };

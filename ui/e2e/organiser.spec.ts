@@ -1,5 +1,12 @@
-import { ORGANISER_KEY as KEY, expect, organiserRows, setOrganiserKey, test } from "./fixtures.js";
-import { startSession } from "./steps.js";
+import {
+  ORGANISER_KEY as KEY,
+  expect,
+  organiserRows,
+  seedSession,
+  setOrganiserKey,
+  test,
+} from "./fixtures.js";
+import { addByName, startSession } from "./steps.js";
 
 test("a room phone gets the request view, and the link makes it an organiser's", async ({
   phone,
@@ -55,6 +62,30 @@ test("a changed key drops an organiser to the request view on their next write",
   await expect(page.locator("#add-feedback")).toHaveText(
     "Organiser access has changed. Tap the latest organiser link.",
   );
+});
+
+// What a field shipped before its rules entry does: every write is refused,
+// with the same permission-denied a changed key gets.
+test("a write refused for another reason keeps organiser access and says it didn't save", async ({
+  phone,
+}) => {
+  await seedSession("stuck-banjo", { notInTheRules: { booleanValue: true } });
+  const page = await phone();
+  await page.goto("/?session=stuck-banjo");
+  await expect(
+    page.getByRole("button", { name: "Sharing session stuck-banjo. Tap for options" }),
+  ).toBeVisible();
+
+  await addByName(page, "Jolene", { name: "Alex" });
+  await expect(page.locator("#add-feedback")).toHaveText(
+    "That change didn't save, so it's been undone. Give it another go.",
+  );
+  await expect(page.locator("#requests-rows").getByRole("listitem")).toHaveCount(0);
+
+  await page.locator("#window-chip").tap();
+  await page.locator("#request-link-switch").tap();
+  await expect(page.locator("#error")).toContainText("Couldn’t change the request link");
+  await expect(page.locator("body")).not.toHaveClass(/room-mode/);
 });
 
 test("a retired link says so and registers nothing", async ({ phone }) => {

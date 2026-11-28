@@ -1,7 +1,7 @@
 // Metadata goes by sync's own writes, never the debounced row push.
 
 import { notices } from "./notices.svelte.js";
-import { loseOrganiserAccess } from "./organiser.svelte.js";
+import { checkAccessAfterRefusal } from "./organiser.svelte.js";
 import { readSync, session } from "./session.svelte.js";
 import { buildSessionUrl, offerLink } from "./share-link.js";
 import * as sync from "./sync.js";
@@ -39,9 +39,7 @@ async function metadataWrite(what: string, write: () => Promise<void>) {
   try {
     await write();
   } catch (err) {
-    if (sync.isPermissionDenied(err)) {
-      loseOrganiserAccess();
-    } else {
+    if (!(sync.isPermissionDenied(err) && (await checkAccessAfterRefusal()))) {
       const reason = err instanceof Error ? err.message : String(err);
       notices.session.show(`Couldn’t change ${what}: ${reason}`);
     }
