@@ -180,8 +180,8 @@
 
       const offs = [
         on(document, "pointermove", onMove),
-        // Settle before finish(), so the local change is committed and pushed
-        // before any held remote snapshot applies: the two then converge.
+        // Settle before finish(), so a held snapshot applies on top of the
+        // local change rather than under it (sync.ts applyRemote).
         on(document, "pointerup", (e) => {
           if (engaged) settle(e.clientX - startX);
           finish?.();

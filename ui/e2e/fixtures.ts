@@ -26,8 +26,7 @@ async function clearFirestore() {
   if (!res.ok) throw new Error(`Couldn't clear the Firestore emulator (${res.status})`);
 }
 
-// Proof a push landed, for tests that must not act inside sync's push debounce
-// (#153). "Bearer owner" is the emulator-only rules bypass.
+// Proof a push landed. "Bearer owner" is the emulator-only rules bypass.
 export async function storedRowCount(sessionId: string): Promise<number> {
   const res = await fetch(
     `${EMULATOR}/v1/projects/${PROJECT}/databases/(default)/documents/sessions/${sessionId}`,

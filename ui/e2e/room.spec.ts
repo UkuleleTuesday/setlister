@@ -2,16 +2,14 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { addByName, setRequests, startSession } from "./steps.js";
 
-// Forced open so tests don't depend on the time of day. Must run before any
-// tune is added: this write's snapshot, landing inside sync.ts's push debounce,
-// would replace unpushed local edits (#153).
+// Forced open so tests don't depend on the time of day.
 async function openForRequests(organiser: Page): Promise<string> {
   const id = await startSession(organiser);
   await setRequests(organiser, true);
   return id;
 }
 
-// Waits for the organiser's Jolene: acting earlier races the same debounce (#153).
+// Waits for the organiser's Jolene, so the room acts on the night as it stands.
 async function joinRoom(room: Page, id: string) {
   await room.goto(`/?session=${id}`);
   await expect(room.locator("#room-window")).toHaveText(/requests open/i);
@@ -20,6 +18,25 @@ async function joinRoom(room: Page, id: string) {
     room.locator("#requests-rows").getByRole("listitem").filter({ hasText: "Jolene" }),
   ).toBeVisible();
 }
+
+// The request link's write lands inside the add's push debounce; its snapshot
+// used to wipe the unpushed tune (#153).
+test("a tune added just before the request link changes stays, and reaches the room", async ({
+  phone,
+}) => {
+  const organiser = await phone();
+  const id = await startSession(organiser);
+  await addByName(organiser, "Jolene", { name: "Alex" });
+  await setRequests(organiser, true);
+  const jolene = organiser
+    .locator("#requests-rows")
+    .getByRole("listitem")
+    .filter({ hasText: "Jolene" });
+  await expect(jolene).toBeVisible();
+
+  const room = await phone({ room: true });
+  await joinRoom(room, id);
+});
 
 test("the room requests a tune and backs another, and the organiser sees both live", async ({
   phone,
