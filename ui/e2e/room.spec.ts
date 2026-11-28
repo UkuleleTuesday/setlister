@@ -45,7 +45,9 @@ test("the room requests a tune and backs another, and the organiser sees both li
   ).toBeVisible();
 
   const requests = organiser.locator("#requests-rows");
-  await expect(requests.getByRole("listitem").filter({ hasText: "Let It Be" })).toBeVisible();
+  await expect(requests.getByRole("listitem").filter({ hasText: "Let It Be" })).toContainText(
+    "Requested by Sam",
+  );
   await expect(
     requests
       .getByRole("listitem")

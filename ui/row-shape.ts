@@ -1,6 +1,6 @@
 // Bad entries are skipped, never repaired (#157).
 
-import type { Candidate, Row, RowSource } from "./types.js";
+import type { Candidate, Row } from "./types.js";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -17,8 +17,10 @@ export function alternativesOf(row: Row): Candidate[] {
   return alternatives.filter((alt) => isObject(alt) && isObject(alt.entry));
 }
 
-export function sourceLabel(source: RowSource | undefined): string {
-  if (source === "manual") return "added manually";
-  if (source === "room") return "from the room";
-  return "from the whiteboard";
+// Room and organiser adds both go through the request sheet under the asker's
+// name. A scan's addedBy is whoever took the photo, not who wrote the tune.
+export function provenance(row: Row): string {
+  if (row.source !== "manual" && row.source !== "room") return "from the whiteboard";
+  if (row.addedBy) return `Requested by ${row.addedBy}`;
+  return row.source === "room" ? "from the room" : "added manually";
 }

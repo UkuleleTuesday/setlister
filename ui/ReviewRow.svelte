@@ -3,7 +3,7 @@
   import SongPicker from "./SongPicker.svelte";
   import { type Duplicate, duplicateLabel } from "./dupes.js";
   import { features } from "./features.js";
-  import { alternativesOf, sourceLabel } from "./row-shape.js";
+  import { alternativesOf } from "./row-shape.js";
   import type { CatalogueStatus } from "./songbook.js";
   import type { CatalogueEntry, Row } from "./types.js";
 
@@ -51,9 +51,6 @@
       (row.notes ? ` · ${row.notes}` : "") +
       (row.crossed_out ? " · crossed out" : ""),
   );
-  const provenance = $derived(
-    row.addedBy ? `Added by ${row.addedBy} · ${sourceLabel(row.source)}` : sourceLabel(row.source),
-  );
   const confidence = $derived(
     row.confidence && row.status === "confirmed" ? ` (${Math.round(row.confidence * 100)}%)` : "",
   );
@@ -90,7 +87,6 @@
         </span>{#if row.match}<span class="page-badge">p.{row.match.page}</span>{/if}
       </div>
       <div class="raw">{raw}</div>
-      <div class="added-by">{provenance}</div>
       {#if row.explanation}
         <div class="explanation">{row.explanation + confidence}</div>
       {/if}

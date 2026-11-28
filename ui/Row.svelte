@@ -35,7 +35,7 @@
   import { on } from "svelte/events";
   import Icon from "./Icon.svelte";
   import { stateTime } from "./gig-state.js";
-  import { sourceLabel } from "./row-shape.js";
+  import { provenance } from "./row-shape.js";
   import { sessionTimeLabel } from "./session-index.js";
   import type { Row } from "./types.js";
 
@@ -81,20 +81,9 @@
   const metaText = $derived.by(() => {
     const parts: string[] = [];
     if (row.match?.artist) parts.push(row.match.artist);
-    if (row.addedBy) parts.push(`Added by ${row.addedBy}`);
-    if (row.source !== "manual") parts.push(sourceLabel(row.source));
-    else if (!row.addedBy) parts.push("added manually");
-    if (row.match) {
-      if (row.raw_title && row.raw_title !== row.match.display) {
-        parts.push(`wrote “${row.raw_title}”`);
-      }
-      if (row.raw_page && row.raw_page !== row.match.page) {
-        parts.push(`board says p.${row.raw_page}`);
-      }
-    } else {
-      // The working lists have no status stripe, so say it in words.
-      parts.push("not in the songbook");
-    }
+    parts.push(provenance(row));
+    // The working lists have no status stripe, so say it in words.
+    if (!row.match) parts.push("not in the songbook");
     if (row.notes) parts.push(row.notes);
     if (row.crossed_out) parts.push("crossed out");
     // Rows marked before times were recorded show none.
