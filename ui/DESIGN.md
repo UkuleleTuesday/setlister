@@ -187,7 +187,8 @@ Every view is `.app-header`, then `main`, in one `--page-max` column.
      says what goes and what stays, `.btn-danger` names the loss, `.btn-soft`
      keeps the work.
 3. **Copy.** What happened, then what to do: two short sentences at most.
-   Never raw error text or codes; log those with `console.warn`.
+   Never raw error text or codes; log those with `console.warn`. Whimsical is
+   fine, errors included, as long as it stays clear.
 
 ## Exceptions
 
