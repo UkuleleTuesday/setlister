@@ -30,7 +30,6 @@
   type Phase =
     | { kind: "idle" }
     | { kind: "scanning"; imageUrl: string }
-    // No photo when a restored review couldn't keep one.
     | { kind: "reviewing"; imageUrl: string | null; autoAdded: number; autoSkipped: number }
     | { kind: "failed"; imageUrl: string };
 
@@ -67,7 +66,6 @@
   // Deep state: remove/restore and corrections edit rows in place.
   let entries: Row[] = $state([]);
   let result = $state("");
-  // What a reload restores the photo from: the blob: URL won't survive one.
   let storedPhoto = $state<string | null>(null);
   let statusIndex = $state(0);
 
@@ -92,12 +90,10 @@
     photoInput?.click();
   }
 
-  // A restored review's photo is a data: URL, which has nothing to revoke.
   function release(url: string | null) {
     if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
   }
 
-  // Re-saved on every change, so a reload finds it as it was left (#45).
   $effect(() => {
     if (phase.kind !== "reviewing" || !session.id) return;
     savePendingReview({
@@ -125,8 +121,7 @@
       tick().then(() => reviewSection?.scrollIntoView({ behavior: "smooth", block: "start" }));
     }
     // Leaving the session ends its scan and drops its review: the rows belong
-    // to that night (#184). App remounts this per session; a reload doesn't
-    // unmount, so the saved review outlives only that.
+    // to that night (#184). App remounts this per session; a reload doesn't.
     return () => {
       abortScan("left");
       if (phase.kind !== "idle") release(phase.imageUrl);
@@ -166,7 +161,6 @@
     // Not a reviewing photo: a flagged row can still reopen that one.
     if (phase.kind === "failed") release(phase.imageUrl);
     const url = URL.createObjectURL(file);
-    // Encoded while the scan runs, so it's ready by review.
     const photo = storablePhoto(file);
     phase = { kind: "scanning", imageUrl: url };
     notices.session.clear();

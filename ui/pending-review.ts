@@ -1,16 +1,12 @@
-// A review in progress, kept on this device so a reload or an iOS tab discard
-// doesn't cost a rescan (#45). Only the photo-taker's phone has it: the rows
-// aren't the night's until review adds them.
+// So a reload or an iOS tab discard mid-review doesn't cost a rescan (#45).
 
 import { downscaleImage } from "./downscale.js";
 import { isRow } from "./row-shape.js";
 import type { Row } from "./types.js";
 
 export const PENDING_REVIEW_KEY = "setlister.review.v1";
-// Past a night's length it's a forgotten review, not an interrupted one.
 export const PENDING_REVIEW_MAX_AGE_MS = 12 * 60 * 60 * 1000;
-// Enough to read handwriting in the lightbox, small enough to leave the
-// catalogue cache room in localStorage's ~5 MB.
+// Leaves the catalogue cache room in localStorage's ~5 MB.
 const PHOTO_MAX_EDGE = 1200;
 const PHOTO_QUALITY = 0.7;
 const PHOTO_MAX_CHARS = 1_500_000;
@@ -21,7 +17,7 @@ export interface PendingReview {
   entries: Row[];
   autoAdded: number;
   autoSkipped: number;
-  /** A data: URL, since the scan's blob: URL dies with the page. */
+  /** A data: URL: the scan's blob: URL dies with the page. */
   photo: string | null;
 }
 
@@ -29,11 +25,11 @@ export function savePendingReview(review: PendingReview): void {
   try {
     localStorage.setItem(PENDING_REVIEW_KEY, JSON.stringify(review));
   } catch {
-    // Likely the quota: the rows matter more than the photo.
+    // Likely the quota: keep the rows at least.
     try {
       localStorage.setItem(PENDING_REVIEW_KEY, JSON.stringify({ ...review, photo: null }));
     } catch {
-      /* storage blocked (private mode): the review just won't survive a reload */
+      /* storage blocked: non-fatal */
     }
   }
 }
@@ -42,14 +38,13 @@ export function clearPendingReview(): void {
   try {
     localStorage.removeItem(PENDING_REVIEW_KEY);
   } catch {
-    /* storage blocked: nothing was saved either */
+    /* storage blocked: non-fatal */
   }
 }
 
 const count = (value: unknown): number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
 
-/** This session's review, if one was left unfinished; anything else reads as none. */
 export function readPendingReview(sessionId: string, now = Date.now()): PendingReview | null {
   let saved: unknown;
   try {
@@ -73,7 +68,6 @@ export function readPendingReview(sessionId: string, now = Date.now()): PendingR
   };
 }
 
-/** The photo as a data: URL small enough to store, or null if it can't be. */
 export async function storablePhoto(file: File): Promise<string | null> {
   const small = await downscaleImage(file, { maxEdge: PHOTO_MAX_EDGE, quality: PHOTO_QUALITY });
   const url = await new Promise<string | null>((resolve) => {

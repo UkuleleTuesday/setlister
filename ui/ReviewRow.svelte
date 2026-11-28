@@ -24,7 +24,7 @@
     catalogueStatus: CatalogueStatus;
     upNext: Row[];
     requests: Row[];
-    /** Absent when there's no photo to show (a restored review that lost it). */
+    /** Absent when a restored review lost its photo. */
     onShowPhoto?: () => void;
     onSetMatch: (entry: CatalogueEntry) => void;
     onToggleRemoved: () => void;

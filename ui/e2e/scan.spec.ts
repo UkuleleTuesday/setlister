@@ -338,7 +338,7 @@ test("a review survives a reload as it was left, and is gone once done", async (
   await snap(page);
   const rows = page.locator("#review-rows > li");
   await rows.nth(1).getByRole("button", { name: "Remove row" }).tap();
-  // The photo is saved after the rows: wait for it, or the reload can beat it.
+  // The photo is saved after the rows, so the reload could beat it.
   await expect
     .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("setlister.review.v1")!).photo))
     .toMatch(/^data:image\//);
@@ -356,7 +356,6 @@ test("a review survives a reload as it was left, and is gone once done", async (
   await page.locator("#review-confirm").tap();
   await expect(page.locator("#review")).toBeHidden();
   const id = new URL(page.url()).searchParams.get("session")!;
-  // Reloading before the add lands would drop it, not the review.
   await expect.poll(() => storedRowCount(id)).toBe(1);
   await page.reload();
   await expect(page.locator("#requests-rows").getByRole("listitem")).toHaveCount(1);
