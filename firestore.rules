@@ -12,10 +12,16 @@ service cloud.firestore {
       allow delete: if false;
 
       // A subcollection so heartbeats never rewrite the session doc. Delete
-      // lets a client retract its own presence on leave.
+      // lets a client retract its own presence on leave. Room phones don't
+      // sign in, so clientId is self-chosen: anyone can fake or remove a row in
+      // a real session's roster. Accepted (#156): presence grants nothing.
       match /presence/{clientId} {
         allow read: if true;
-        allow create, update: if isValidPresence();
+        // Create only: sessions are never deleted, so an existing row's
+        // session still exists, and heartbeats skip the extra read.
+        allow create: if isValidPresence()
+          && exists(/databases/$(database)/documents/sessions/$(id));
+        allow update: if isValidPresence();
         allow delete: if true;
       }
     }
