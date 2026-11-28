@@ -6,6 +6,7 @@
   import { organiserStatus } from "./organiser-status.svelte.js";
   import { registerFromPaste } from "./organiser.svelte.js";
   import { getAnonName } from "./presence.js";
+  import { screenLock, screenLockSupported } from "./screen-lock.svelte.js";
 
   let {
     onName,
@@ -80,6 +81,28 @@
       </p>
     {/if}
   </section>
+  {#if screenLockSupported()}
+    <section class="settings-group">
+      <h3 class="eyebrow">This phone</h3>
+      <label class="setting-row">
+        <span class="setting-text">
+          Keep the screen on
+          <span class="setting-help" id="keep-screen-on-help">
+            While the session is active. Uses more battery.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          class="switch"
+          id="keep-screen-on-switch"
+          aria-describedby="keep-screen-on-help"
+          checked={screenLock.keepOn}
+          onchange={(event) => screenLock.set(event.currentTarget.checked)}
+        />
+      </label>
+    </section>
+  {/if}
   {#if !organiserStatus.isOrganiser}
     <details class="disclosure" id="organiser-setting">
       <summary>Organisers<Icon name="chevron" extraClass="disclosure-chevron" /></summary>
