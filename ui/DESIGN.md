@@ -22,7 +22,8 @@ mobile-first: phone and touch come first, desktop is a bonus.
 5. **Anything that opens something shows it.** A row or pill that opens a
    view or sheet ends in a `forward` chevron; a heading that opens details
    ends in `chevron`. Lists you open things from are `.inset-list`; lists you
-   act on (swipe, vote, reorder) are row cards.
+   act on (swipe, vote, reorder) are row cards. A link that leaves the app opens
+   a new tab and ends in `external`, never a chevron.
 6. **Status colours carry meaning.** Green is played or matched, orange needs
    a look, red is binned or an error, and purple is the brand and votes. Don't
    rely on colour alone: pair it with an icon, a dot or text.
@@ -77,6 +78,7 @@ mobile-first: phone and touch come first, desktop is a bonus.
 | `.field`                                   | Label, then control, then an optional `.note`.                                                    |
 | `.note`, `.error`                          | Help text and failures.                                                                           |
 | `.callout`                                 | A tinted note: a confirmation, a status, the edit-mode notice. Set its margin per use.            |
+| `.aside`                                   | An end-of-page note that isn't content, such as the room's support note. See Asides.              |
 | `.inset-list`                              | Rows in one card, split by hairlines, for lists you open things from.                             |
 | `.date-tile` (`.date-tile-lg`)             | Small caps label over a number, leading a row: a night's weekday and day, or a tune's page.       |
 | `.numbered`                                | Numbers a list of row cards, such as the played order. Use it on an `<ol>`.                       |
@@ -111,6 +113,16 @@ Every view is `.app-header`, then `main`, in one `--page-max` column.
 7. **Add bar.** On a live night, organisers' Add a tune and Snap the board
    pin to the bottom edge (`.manual-add`, `--z-bar`). The session pads its
    bottom so the last row clears it.
+
+### Asides
+
+1. **Last on the page, never above the content.** An aside ends a view; it
+   never sits between someone and what they came to do.
+2. **Not a card, not a callout.** Sunken and borderless, so it can't pass for
+   a row card. A `.callout` is for confirmations and status.
+3. **Title, text, actions.** `.aside-title` leads with one `--accent` icon,
+   then `.aside-text`, then `.aside-actions`: at most one `btn-soft` and a
+   `link-button` to dismiss it.
 
 ### Setlist rows
 

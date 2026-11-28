@@ -309,6 +309,49 @@ button:not(:disabled):active {
   font-size: var(--text-md);
 }
 
+/* An end-of-page note that isn't content. Sunken and borderless, so it can't
+   pass for a row card or a confirmation. Margin is per use. */
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-lg);
+}
+.aside-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+.aside-title .icon {
+  flex: none;
+  color: var(--accent);
+}
+.aside-text {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+.aside-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-8);
+  margin-top: var(--space-1);
+}
+.aside-actions .btn {
+  width: auto;
+  text-decoration: none;
+}
+/* --accent-soft barely parts from the sunken ground. */
+.aside .btn-soft {
+  background: var(--card);
+}
+
 /* Rows in one card, split by hairlines: for lists you open things from. Lists
    you act on (swipe, vote, reorder) use row cards. */
 .inset-list {
@@ -390,6 +433,12 @@ button:not(:disabled):active {
 }
 .settings-group:last-child {
   margin-bottom: 0;
+}
+/* After another section, a group gets the same hairline a .disclosure has. */
+.settings-group + .settings-group,
+.disclosure + .settings-group {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--divider);
 }
 .settings-group > .eyebrow {
   margin: 0 0 var(--space-2);
@@ -1481,6 +1530,10 @@ body.room-mode .settings-toggle {
 #session-view.room.requests-opening-soon .requests-opening-soon-note {
   display: block;
   margin: 0 0 var(--space-4);
+}
+
+#support-note {
+  margin-top: var(--space-10);
 }
 
 /* --- Past nights: the recap, and its edit mode --------------------------- */

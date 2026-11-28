@@ -7,4 +7,6 @@ export const features = {
   reviewSuggestions: true,
   /** Copy and Download on Up next and the recap. Off until export matches the live-gig lists (#91). */
   exportButtons: false,
+  /** The room's Buy Me a Coffee note, after someone has asked for or backed a tune (#84). */
+  supportNote: true,
 };

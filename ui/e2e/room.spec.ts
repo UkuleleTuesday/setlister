@@ -117,3 +117,56 @@ test("days before the night, the room hears when requests open, not that they're
   await expect(note).toBeVisible();
   await expect(note).toHaveText(/^Requests open tomorrow at .+\.$/);
 });
+
+test("the coffee note waits until the room has asked for a tune, and Not now holds", async ({
+  phone,
+}) => {
+  const organiser = await phone();
+  const id = await openForRequests(organiser);
+  await addByName(organiser, "Jolene", { name: "Alex" });
+  await expect(organiser.locator("#support-note")).toHaveCount(0);
+
+  const room = await phone({ room: true });
+  await joinRoom(room, id);
+  await expect(room.locator("#support-note")).toHaveCount(0);
+
+  await addByName(room, "Let It Be", { name: "Sam" });
+  const note = room.locator("#support-note");
+  await expect(note).toBeVisible();
+  await expect(note.getByRole("link", { name: /^Chip in €3/ })).toHaveAttribute(
+    "href",
+    "https://buymeacoffee.com/ukuleletuesday",
+  );
+
+  await note.getByRole("button", { name: "Not now" }).tap();
+  await expect(note).toHaveCount(0);
+  await room.reload();
+  await expect(room.locator("#room-window")).toHaveText(/requests open/i);
+  await expect(room.locator("#support-note")).toHaveCount(0);
+});
+
+test("three quick opens of Settings unlock developer tools, which can always show the support note", async ({
+  phone,
+}) => {
+  const organiser = await phone();
+  const id = await openForRequests(organiser);
+  await addByName(organiser, "Jolene", { name: "Alex" });
+
+  const room = await phone({ room: true });
+  await room.goto("/");
+  const gear = room.locator("#settings-toggle");
+  for (let open = 1; open <= 2; open++) {
+    await gear.tap();
+    await expect(room.locator("#settings-panel")).toBeVisible();
+    await expect(room.locator("#dev-tools")).toHaveCount(0);
+    await gear.tap();
+  }
+  await gear.tap();
+  await room.getByRole("switch", { name: /Always show the support note/ }).tap();
+  await gear.tap();
+
+  await joinRoom(room, id);
+  await expect(room.locator("#support-note")).toBeVisible();
+  await room.reload();
+  await expect(room.locator("#support-note")).toBeVisible();
+});

@@ -14,6 +14,7 @@
   import SettingsPanel from "./SettingsPanel.svelte";
   import SharePanel from "./SharePanel.svelte";
   import SongbookSheet from "./SongbookSheet.svelte";
+  import SupportNote from "./SupportNote.svelte";
   import UpNextSection from "./UpNextSection.svelte";
   import WhatsNewSheet from "./WhatsNewSheet.svelte";
   import { addFromBoard, confirmRequest, pickSong, scanBoard } from "./adds.js";
@@ -23,6 +24,7 @@
   import { organiser } from "./organiser.svelte.js";
   import { overlays } from "./overlays.svelte.js";
   import { setPlayerName } from "./player.js";
+  import { getClientId } from "./presence.js";
   import { roomWindowText, windowChipText } from "./request-window.js";
   import { leaveToHome, openSession, startSession } from "./routing.js";
   import { commitOrder, copySetlist, downloadSetlist, rowActions } from "./rows.js";
@@ -36,6 +38,9 @@
     changeVisibility,
     shareSessionLink,
   } from "./sharing.js";
+  import { devTools } from "./dev-tools.svelte.js";
+  import { features } from "./features.js";
+  import { hasTakenPart, readSupportDismissed, writeSupportDismissed } from "./support.js";
   import { view } from "./view.svelte.js";
   import { organiserStatus } from "./organiser-status.svelte.js";
   import {
@@ -88,6 +93,22 @@
   );
   const roomName = $derived(night.name.trim());
 
+  let supportDismissed = $state(readSupportDismissed());
+  const showSupport = $derived(
+    !!session.id &&
+      (devTools.forceSupportNote ||
+        (features.supportNote &&
+          view.room &&
+          supportDismissed !== session.id &&
+          hasTakenPart(night.votes, getClientId()))),
+  );
+
+  function dismissSupport() {
+    if (!session.id) return;
+    supportDismissed = session.id;
+    writeSupportDismissed(session.id);
+  }
+
   // Once the link shuts, don't leave sheets offering taps that can't land.
   $effect(() => {
     if (view.room && !session.link.open) {
@@ -126,6 +147,7 @@
     event.stopPropagation();
     overlays.share = false;
     overlays.settings = !overlays.settings;
+    if (overlays.settings) devTools.settingsOpened();
   }
 
   const latest = latestEntry<WhatsNewEntry>();
@@ -345,6 +367,11 @@
           onSnap={() => scanFlow?.pickPhoto()}
           snapDisabled={scanBusy}
         />
+
+        <!-- Last on the page, so asking for a tune and the list never move for it. -->
+        {#if showSupport}
+          <SupportNote ondismiss={dismissSupport} />
+        {/if}
 
         <!-- Back can hop straight to another night without passing home. -->
         {#key session.id}
