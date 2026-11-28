@@ -10,7 +10,14 @@
   import { catalogue } from "./catalogue.svelte.js";
   import { night } from "./night.svelte.js";
   import { notices } from "./notices.svelte.js";
+  import {
+    clearPendingReview,
+    readPendingReview,
+    savePendingReview,
+    storablePhoto,
+  } from "./pending-review.js";
   import { reviewNote, scanResultMessage } from "./scan.js";
+  import { session } from "./session.svelte.js";
   import type { CatalogueEntry, Row } from "./types.js";
 
   /** What a finished scan left for review (`scan` has added the rest). */
@@ -23,7 +30,8 @@
   type Phase =
     | { kind: "idle" }
     | { kind: "scanning"; imageUrl: string }
-    | { kind: "reviewing"; imageUrl: string; autoAdded: number; autoSkipped: number }
+    // No photo when a restored review couldn't keep one.
+    | { kind: "reviewing"; imageUrl: string | null; autoAdded: number; autoSkipped: number }
     | { kind: "failed"; imageUrl: string };
 
   let {
@@ -59,6 +67,8 @@
   // Deep state: remove/restore and corrections edit rows in place.
   let entries: Row[] = $state([]);
   let result = $state("");
+  // What a reload restores the photo from: the blob: URL won't survive one.
+  let storedPhoto = $state<string | null>(null);
   let statusIndex = $state(0);
 
   let statusTimer: ReturnType<typeof setInterval> | undefined;
@@ -82,20 +92,59 @@
     photoInput?.click();
   }
 
-  // Leaving the session ends its scan and drops its review: the rows belong to
-  // that night (#184). App remounts this per session.
-  onMount(() => () => {
-    abortScan("left");
-    if (phase.kind !== "idle") URL.revokeObjectURL(phase.imageUrl);
-    if (phase.kind === "reviewing") onReviewChange(false);
+  // A restored review's photo is a data: URL, which has nothing to revoke.
+  function release(url: string | null) {
+    if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
+  }
+
+  // Re-saved on every change, so a reload finds it as it was left (#45).
+  $effect(() => {
+    if (phase.kind !== "reviewing" || !session.id) return;
+    savePendingReview({
+      sessionId: session.id,
+      savedAt: Date.now(),
+      entries: $state.snapshot(entries),
+      autoAdded: phase.autoAdded,
+      autoSkipped: phase.autoSkipped,
+      photo: storedPhoto,
+    });
+  });
+
+  onMount(() => {
+    const pending = session.id ? readPendingReview(session.id) : null;
+    if (pending) {
+      entries = pending.entries;
+      storedPhoto = pending.photo;
+      phase = {
+        kind: "reviewing",
+        imageUrl: pending.photo,
+        autoAdded: pending.autoAdded,
+        autoSkipped: pending.autoSkipped,
+      };
+      onReviewChange(true);
+      tick().then(() => reviewSection?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+    // Leaving the session ends its scan and drops its review: the rows belong
+    // to that night (#184). App remounts this per session; a reload doesn't
+    // unmount, so the saved review outlives only that.
+    return () => {
+      abortScan("left");
+      if (phase.kind !== "idle") release(phase.imageUrl);
+      if (phase.kind === "reviewing") {
+        clearPendingReview();
+        onReviewChange(false);
+      }
+    };
   });
 
   function closeReview() {
     if (phase.kind !== "reviewing") return;
     // The photo is only reachable from the review sheet: release it with it.
-    URL.revokeObjectURL(phase.imageUrl);
+    release(phase.imageUrl);
+    clearPendingReview();
     phase = { kind: "idle" };
     entries = [];
+    storedPhoto = null;
     onReviewChange(false);
   }
 
@@ -115,8 +164,10 @@
     const file = photoInput?.files?.[0];
     if (!file) return;
     // Not a reviewing photo: a flagged row can still reopen that one.
-    if (phase.kind === "failed") URL.revokeObjectURL(phase.imageUrl);
+    if (phase.kind === "failed") release(phase.imageUrl);
     const url = URL.createObjectURL(file);
+    // Encoded while the scan runs, so it's ready by review.
+    const photo = storablePhoto(file);
     phase = { kind: "scanning", imageUrl: url };
     notices.session.clear();
     result = "";
@@ -142,18 +193,21 @@
           autoSkipped: outcome.autoSkipped,
         };
         onReviewChange(true);
+        photo.then((data) => {
+          if (phase.kind === "reviewing" && phase.imageUrl === url) storedPhoto = data;
+        });
         await tick();
         reviewSection?.scrollIntoView({ behavior: "smooth", block: "start" });
       } else {
         // Without a review the photo has no viewer.
-        URL.revokeObjectURL(url);
+        release(url);
         phase = { kind: "idle" };
         flashResult(scanResultMessage(outcome.autoAdded, outcome.autoSkipped));
       }
     } catch (err) {
       if ((err as Error).name === "AbortError") {
         // A deliberate cancel isn't worth an error box.
-        URL.revokeObjectURL(url);
+        release(url);
         phase = { kind: "idle" };
         if (endedBy === "timeout") {
           notices.session.show("That scan took too long. Check your signal and snap it again.");
@@ -263,7 +317,7 @@
         catalogueStatus={catalogue.status}
         upNext={night.upNext}
         requests={night.requests}
-        onShowPhoto={() => imageUrl && onShowPhoto(imageUrl)}
+        onShowPhoto={imageUrl ? () => onShowPhoto(imageUrl) : undefined}
         onSetMatch={(entry) => setMatch(row, entry)}
         onToggleRemoved={() => (row.removed = !row.removed)}
       />
