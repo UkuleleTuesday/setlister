@@ -40,6 +40,8 @@
     shareSessionLink,
   } from "./sharing.js";
   import { devTools } from "./dev-tools.svelte.js";
+  import { workingUpNext } from "./gig-state.js";
+  import { holdScreen, screenLock } from "./screen-lock.svelte.js";
   import { features } from "./features.js";
   import { hasTakenPart, readSupportDismissed, writeSupportDismissed } from "./support.js";
   import { view } from "./view.svelte.js";
@@ -64,6 +66,14 @@
   const recap = $derived(
     session.past && !(view.editingPast && organiserStatus.isOrganiser) && !view.reviewing,
   );
+
+  // Only while there's a set to read off it.
+  const screenWanted = $derived(
+    screenLock.keepOn && inSession && !session.past && workingUpNext(night.upNext).length > 0,
+  );
+  $effect(() => {
+    holdScreen(screenWanted);
+  });
 
   $effect(() => {
     document.body.classList.toggle("in-session", inSession);

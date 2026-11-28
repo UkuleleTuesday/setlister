@@ -181,7 +181,10 @@ test("settings keep this phone's name; the songbook is set per session in its de
   await page.locator("#settings-toggle").tap();
   const settings = page.locator("#settings-panel");
   await expect(settings).toBeVisible();
-  await expect(settings.locator("#edition-setting, #advanced-setting, .switch")).toHaveCount(0);
+  // The phone's own: the one switch is keeping its screen on.
+  await expect(
+    settings.locator("#edition-setting, #advanced-setting, .switch:not(#keep-screen-on-switch)"),
+  ).toHaveCount(0);
   await page.locator("#player-name").fill("Robin");
   await page.locator("#settings-toggle").tap();
   await expect(settings).toBeHidden();
