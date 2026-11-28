@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorText from "./ErrorText.svelte";
   import Icon from "./Icon.svelte";
   import Sheet from "./Sheet.svelte";
   import {
@@ -110,7 +111,7 @@
     </button>
   {/if}
   <p class="note request-link-note" id="request-link-note">{roomNote(session.link.open)}</p>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<ErrorText>{error}</ErrorText>{/if}
 
   <!-- datetime-local, so a close time past midnight has no day to infer. -->
   <details class="disclosure" id="request-link-schedule">

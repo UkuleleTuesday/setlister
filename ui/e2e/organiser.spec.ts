@@ -59,7 +59,7 @@ test("a changed key drops an organiser to the request view on their next write",
   await page.locator("#window-chip").tap();
   await page.locator("#request-link-switch").tap();
   await expect(page.locator("body")).toHaveClass(/room-mode/);
-  await expect(page.locator("#add-feedback")).toHaveText(
+  await expect(page.locator("#session-error")).toHaveText(
     "Organiser access has changed. Tap the latest organiser link.",
   );
 });
@@ -77,15 +77,20 @@ test("a write refused for another reason keeps organiser access and says it didn
   ).toBeVisible();
 
   await addByName(page, "Jolene", { name: "Alex" });
-  await expect(page.locator("#add-feedback")).toHaveText(
-    "That change didn't save, so it's been undone. Give it another go.",
+  const flash = page.locator("#add-feedback");
+  await expect(flash).toHaveText(
+    "That change didn’t save, so it’s been undone. Give it another go.",
   );
+  await expect(flash).toHaveClass(/error/);
   await expect(page.locator("#requests-rows").getByRole("listitem")).toHaveCount(0);
 
   await page.locator("#window-chip").tap();
   await page.locator("#request-link-switch").tap();
-  await expect(page.locator("#error")).toContainText("Couldn’t change the request link");
+  await expect(page.locator("#request-link-sheet .error")).toHaveText(
+    "Couldn’t change the request link. Try again.",
+  );
   await expect(page.locator("body")).not.toHaveClass(/room-mode/);
+  await expect(page.locator("#session-error")).toBeHidden();
 });
 
 test("a retired link says so and registers nothing", async ({ phone }) => {

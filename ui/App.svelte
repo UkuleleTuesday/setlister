@@ -1,5 +1,6 @@
 <script lang="ts">
   import BinGroup from "./BinGroup.svelte";
+  import ErrorText from "./ErrorText.svelte";
   import Home from "./Home.svelte";
   import Icon from "./Icon.svelte";
   import NewSessionSheet from "./NewSessionSheet.svelte";
@@ -297,6 +298,10 @@
           </button>
         {/if}
       </div>
+
+      <ErrorText id="session-error" role="status" hidden={!notices.session.text}>
+        {notices.session.text}
+      </ErrorText>
 
       {#if session.meta.blurb}
         <section id="night-note" class="night-note callout" aria-labelledby="night-note-label">

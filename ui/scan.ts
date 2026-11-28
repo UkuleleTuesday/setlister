@@ -73,6 +73,12 @@ export function scanResultMessage(added: number, skipped: number): string {
   return "Couldn't read any songs off that photo. Try a closer, straighter shot.";
 }
 
+/** What a discarded review loses, and what it keeps. */
+export function discardNote(toCheck: number, autoAdded: number): string {
+  const lost = `${toCheck} ${toCheck === 1 ? "tune" : "tunes"} still to check ${toCheck === 1 ? "goes" : "go"}.`;
+  return autoAdded ? `${lost} The clear matches already in Requests stay.` : lost;
+}
+
 /** Says what skipped review, so "the sheet shows 3, the board had 12" reads as intended. */
 export function reviewNote(autoAdded: number, autoSkipped: number): string {
   if (autoAdded) {

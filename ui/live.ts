@@ -31,11 +31,13 @@ export function followSession() {
     } else if (status.status === "expired") {
       presence.stopPresence();
       stopClock();
+      notices.session.clear();
       notices.home.show("That session is no longer there. It looks like it was deleted.");
       navigateTo(null, { replace: true });
     } else if (status.status === "left") {
       presence.stopPresence();
       stopClock();
+      notices.session.clear();
     } else if (status.status === "writeFailed") {
       onWriteFailed(status.error);
     }
@@ -53,7 +55,10 @@ export function followSession() {
 async function onWriteFailed(error: unknown) {
   if (sync.isPermissionDenied(error) && (await checkAccessAfterRefusal())) return;
   console.warn("A change didn't save:", error);
-  notices.requests.show("That change didn't save, so it's been undone. Give it another go.");
+  notices.requests.show(
+    "That change didn’t save, so it’s been undone. Give it another go.",
+    "error",
+  );
 }
 
 // The request window can open or close with no snapshot arriving (an

@@ -247,11 +247,13 @@ test("a flagged copy of a listed song arrives removed, and cancel asks first", a
   await expect(first.locator(".dup-note")).toHaveText("Already in Requests");
   await expect(page.locator("#review-confirm")).toHaveText("Add 1 to Requests");
 
-  page.once("dialog", (dialog) => dialog.dismiss());
   await page.locator("#review-cancel").tap();
+  await expect(page.locator("#discard-sheet")).toContainText("1 tune still to check goes.");
+  await page.locator("#discard-keep").tap();
+  await expect(page.locator("#discard-sheet")).toBeHidden();
   await expect(page.locator("#review")).toBeVisible();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#review-cancel").tap();
+  await page.locator("#discard-confirm").tap();
   await expect(page.locator("#review")).toBeHidden();
   // Empty #add has no height, so check the flag, not visibility.
   await expect(page.locator("#add")).not.toHaveAttribute("hidden");

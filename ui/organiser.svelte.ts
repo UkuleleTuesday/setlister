@@ -124,7 +124,7 @@ async function accessRevoked(): Promise<boolean> {
 function loseOrganiserAccess(): void {
   setOrganiser(false);
   const message = "Organiser access has changed. Tap the latest organiser link.";
-  notices.requests.show(message);
+  notices.session.show(message);
   notices.home.show(message);
   sync.refresh().catch(() => {});
 }

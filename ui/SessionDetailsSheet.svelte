@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import BlurbField from "./BlurbField.svelte";
+  import ErrorText from "./ErrorText.svelte";
   import Icon from "./Icon.svelte";
   import Sheet from "./Sheet.svelte";
   import { catalogue } from "./catalogue.svelte.js";
@@ -43,15 +44,18 @@
   // Optimistic: shows a pick at once and reverts if the write fails.
   let visibility: "shared" | "unlisted" = $derived(session.meta.listed ? "shared" : "unlisted");
   let visibilityBusy = $state(false);
+  let visibilityError = $state("");
 
   async function changeVisibility(next: "shared" | "unlisted") {
     visibility = next;
     const listed = next === "shared";
     visibilityBusy = true;
+    visibilityError = "";
     try {
       await onVisibility(listed);
     } catch {
       visibility = listed ? "unlisted" : "shared";
+      visibilityError = "Couldn’t change who sees it. Try again.";
     } finally {
       visibilityBusy = false;
     }
@@ -91,7 +95,8 @@
         return true;
       })
       .catch((err: unknown) => {
-        blurbError = `Couldn’t save the note: ${err instanceof Error ? err.message : String(err)}. Try again.`;
+        console.warn("Couldn't save the note:", err);
+        blurbError = "Couldn’t save the note. Try again.";
         return false;
       })
       .finally(() => {
@@ -168,6 +173,7 @@
         <option value="unlisted">Unlisted</option>
       </select>
     </label>
+    {#if visibilityError}<ErrorText>{visibilityError}</ErrorText>{/if}
     <p class="note">Anyone with the link can open it either way.</p>
   {/if}
 
