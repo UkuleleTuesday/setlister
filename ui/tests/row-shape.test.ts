@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternativesOf, isRow, sourceLabel } from "../row-shape.js";
+import { alternativesOf, isRow, promotedLabel, sourceLabel } from "../row-shape.js";
 import type { Row } from "../types.js";
 import { row, song } from "./fixtures.js";
 
@@ -35,5 +35,17 @@ describe("sourceLabel", () => {
     expect(sourceLabel("room")).toBe("from the room");
     expect(sourceLabel("scan")).toBe("from the whiteboard");
     expect(sourceLabel(undefined)).toBe("from the whiteboard");
+  });
+});
+
+describe("promotedLabel", () => {
+  it("credits whoever moved it up, when that isn't who added it", () => {
+    expect(promotedLabel(row({ addedBy: "Sam", promotedBy: "Alex" }))).toBe("moved up by Alex");
+    expect(promotedLabel(row({ promotedBy: "Alex" }))).toBe("moved up by Alex");
+  });
+
+  it("says nothing for a self-promoted or never-promoted row", () => {
+    expect(promotedLabel(row({ addedBy: "Alex", promotedBy: "Alex" }))).toBeNull();
+    expect(promotedLabel(row({ addedBy: "Alex" }))).toBeNull();
   });
 });

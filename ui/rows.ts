@@ -20,10 +20,11 @@ function withRow(uid: string, change: (row: Row) => void) {
   persist();
 }
 
-function move(from: Row[], to: Row[], uid: string) {
+function move(from: Row[], to: Row[], uid: string, stamp: (row: Row) => void) {
   const index = from.findIndex((e) => e.uid === uid);
   if (index === -1) return;
   const [row] = from.splice(index, 1);
+  stamp(row);
   to.push(row);
   persist();
 }
@@ -49,8 +50,12 @@ export const rowActions: RowActions = {
   movePlayed: (uid, delta) => {
     if (movePlayed(night.upNext, uid, delta)) persist();
   },
-  promote: (uid) => move(night.requests, night.upNext, uid),
-  demote: (uid) => move(night.upNext, night.requests, uid),
+  promote: (uid) =>
+    move(night.requests, night.upNext, uid, (row) => {
+      row.promotedBy = presence.displayName(night.name).slice(0, 60);
+    }),
+  // Firestore rejects undefined, so delete rather than blank it.
+  demote: (uid) => move(night.upNext, night.requests, uid, (row) => delete row.promotedBy),
   // diff() turns a vote into a single `votes.<uid>.<clientId>` leaf write, so
   // two people voting at once both land.
   vote: (uid) => {

@@ -54,6 +54,47 @@ test("the room requests a tune and backs another, and the organiser sees both li
   ).toBeVisible();
 });
 
+test("a tune moved up by someone else credits both, until it goes back", async ({ phone }) => {
+  const organiser = await phone();
+  const id = await openForRequests(organiser);
+  await addByName(organiser, "Jolene", { name: "Alex" });
+
+  const room = await phone({ room: true });
+  await joinRoom(room, id);
+  await addByName(room, "Let It Be", { name: "Sam" });
+
+  const requests = organiser.locator("#requests-rows");
+  await requests
+    .getByRole("listitem")
+    .filter({ hasText: "Let It Be" })
+    .getByRole("button", { name: "Move to Up next" })
+    .tap();
+  const credit = /Added by Sam · from the room · moved up by Alex/;
+  const upNextRow = organiser
+    .locator("#upnext-rows")
+    .getByRole("listitem")
+    .filter({ hasText: "Let It Be" });
+  await expect(upNextRow).toContainText(credit);
+  await expect(
+    room.locator("#upnext-rows").getByRole("listitem").filter({ hasText: "Let It Be" }),
+  ).toContainText(credit);
+
+  // Alex added and moved up Jolene: one name is enough.
+  await requests
+    .getByRole("listitem")
+    .filter({ hasText: "Jolene" })
+    .getByRole("button", { name: "Move to Up next" })
+    .tap();
+  await expect(
+    organiser.locator("#upnext-rows").getByRole("listitem").filter({ hasText: "Jolene" }),
+  ).not.toContainText("moved up");
+
+  await upNextRow.getByRole("button", { name: "Move to Requests" }).tap();
+  const backInRequests = requests.getByRole("listitem").filter({ hasText: "Let It Be" });
+  await expect(backInRequests).toContainText("Added by Sam");
+  await expect(backInRequests).not.toContainText("moved up");
+});
+
 test("a tune already asked for gets a thumbs up instead of a copy", async ({ phone }) => {
   const organiser = await phone();
   const id = await openForRequests(organiser);

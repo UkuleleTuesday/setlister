@@ -230,6 +230,12 @@ describe("sessions/{id}", () => {
     expect((await getDoc(ref)).data()!.rows.r1.playedAt).toBe("2026-10-21T20:42:11.000Z");
   });
 
+  it("accepts a row carrying rows.ts's promotedBy", async () => {
+    const ref = doc(db, "sessions", "misty-banjo");
+    await setDoc(ref, session());
+    await assertSucceeds(updateDoc(ref, { "rows.r1": { uid: "r1", promotedBy: "Alex" } }));
+  });
+
   it("rejects a malformed id", async () => {
     for (const id of ["mistybanjo", "Misty-Banjo", "misty-banjo-2"]) {
       await assertFails(setDoc(doc(db, "sessions", id), session()));

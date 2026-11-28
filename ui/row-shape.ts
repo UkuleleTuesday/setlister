@@ -17,6 +17,12 @@ export function alternativesOf(row: Row): Candidate[] {
   return alternatives.filter((alt) => isObject(alt) && isObject(alt.entry));
 }
 
+/** Only when it says something "Added by" doesn't. */
+export function promotedLabel(row: Row): string | null {
+  if (!row.promotedBy || row.promotedBy === row.addedBy) return null;
+  return `moved up by ${row.promotedBy}`;
+}
+
 export function sourceLabel(source: RowSource | undefined): string {
   if (source === "manual") return "added manually";
   if (source === "room") return "from the room";
