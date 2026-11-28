@@ -84,6 +84,11 @@ def _error(request, status: int, detail: str, extra: dict | None = None):
     return _json(request, json.dumps({"detail": detail}), status, extra)
 
 
+def _rate_limited_detail(retry_after: int) -> str:
+    unit = "second" if retry_after == 1 else "seconds"
+    return f"Easy there, that's a lot of scanning. Try again in {retry_after} {unit}."
+
+
 def _parse(request):
     settings = get_settings()
 
@@ -105,7 +110,7 @@ def _parse(request):
         return _error(
             request,
             429,
-            "Easy there, that's a lot of scanning. Try again shortly",
+            _rate_limited_detail(decision.retry_after),
             {"Retry-After": str(decision.retry_after)},
         )
 

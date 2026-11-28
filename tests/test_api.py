@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from utrequests import ratelimit, vision
-from utrequests.api import handle_request
+from utrequests.api import _rate_limited_detail, handle_request
 from utrequests.config import get_settings
 
 from .conftest import WHITEBOARDS, load_fixture
@@ -210,8 +210,10 @@ def test_parse_rate_limited_429(client, mock_bucket, fake_vision, monkeypatch):
         assert response.status_code == 200
     response = client.post("/api/parse", data=_image_form(photo))
     assert response.status_code == 429
-    assert int(response.headers["Retry-After"]) >= 1
-    assert "detail" in response.get_json()
+    retry_after = int(response.headers["Retry-After"])
+    assert retry_after >= 1
+    # The browser can't read Retry-After cross-origin, so the wait rides in the copy.
+    assert f"Try again in {retry_after} seconds." in response.get_json()["detail"]
 
 
 def test_parse_ignores_flash_prefixed_image_model(client, mock_bucket, fake_vision):
@@ -229,3 +231,10 @@ def test_catalogue_rejects_an_edition_that_leaves_the_bucket(client, mock_bucket
     response = client.get("/api/catalogue?edition=../../evil-bucket")
     assert response.status_code == 502
     assert "Unknown edition" in response.get_json()["detail"]
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "wait"), [(1, "1 second."), (42, "42 seconds.")]
+)
+def test_rate_limited_detail_says_how_long_to_wait(retry_after, wait):
+    assert _rate_limited_detail(retry_after).endswith(f"Try again in {wait}")
