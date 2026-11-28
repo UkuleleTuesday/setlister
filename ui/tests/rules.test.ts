@@ -247,6 +247,39 @@ describe("sessions/{id}", () => {
   });
 });
 
+describe("sessions/{id}/presence/{clientId}", () => {
+  const beat = () => ({
+    name: "Robin",
+    updatedAt: serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(Date.now() + 10 * 60_000),
+  });
+  let room: Firestore;
+  beforeEach(() => {
+    room = modular(testEnv.unauthenticatedContext().firestore());
+  });
+
+  it("lets any phone join, beat, and leave a session's roster", async () => {
+    await seed((adminDb) => setDoc(doc(adminDb, "sessions", "misty-banjo"), session()));
+    const ref = doc(room, "sessions", "misty-banjo", "presence", "phone-1");
+    await assertSucceeds(setDoc(ref, beat()));
+    await assertSucceeds(setDoc(ref, beat()));
+    await assertSucceeds(getDocs(collection(room, "sessions", "misty-banjo", "presence")));
+    await assertSucceeds(deleteDoc(ref));
+  });
+
+  it("refuses a roster row under a session that doesn't exist", async () => {
+    await assertFails(setDoc(doc(room, "sessions", "no-such", "presence", "phone-1"), beat()));
+  });
+
+  it("refuses extra keys, a long name and an expiry past the TTL cap", async () => {
+    await seed((adminDb) => setDoc(doc(adminDb, "sessions", "misty-banjo"), session()));
+    const ref = doc(room, "sessions", "misty-banjo", "presence", "phone-1");
+    await assertFails(setDoc(ref, { ...beat(), admin: true }));
+    await assertFails(setDoc(ref, { ...beat(), name: "x".repeat(61) }));
+    await assertFails(setDoc(ref, { ...beat(), expiresAt: hoursFromNow(2) }));
+  });
+});
+
 describe("sessionIndex/{id}", () => {
   it("accepts a well-formed listing row", async () => {
     await assertSucceeds(setDoc(doc(db, "sessionIndex", "misty-banjo"), indexEntry()));
