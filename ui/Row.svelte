@@ -8,7 +8,6 @@
     | "played"
     /** A past night's played list, in edit mode: reorderable. */
     | "played-edit"
-    | "bin"
     | "room"
     | "room-upnext"
     | "room-played"
@@ -17,7 +16,8 @@
 
   export interface RowActions {
     togglePlayed: (uid: string) => void;
-    toggleBinned: (uid: string) => void;
+    /** Asks first: binning deletes the row for everyone. */
+    bin: (uid: string) => void;
     promote: (uid: string) => void;
     demote: (uid: string) => void;
     vote: (uid: string) => void;
@@ -92,8 +92,6 @@
         ? stateTime(row.playedAt)
         : null;
     if (playedAt) parts.push(`played ${sessionTimeLabel(playedAt)}`);
-    const binnedAt = context === "bin" ? stateTime(row.binnedAt) : null;
-    if (binnedAt) parts.push(`binned ${sessionTimeLabel(binnedAt)}`);
     const text = parts.join(" · ");
     return text.charAt(0).toUpperCase() + text.slice(1);
   });
@@ -152,7 +150,7 @@
           else actions.togglePlayed(row.uid);
         } else if (dx <= -commit) {
           if (context === "upnext") actions.demote(row.uid);
-          else actions.toggleBinned(row.uid);
+          else actions.bin(row.uid);
         }
         // A committed row leaves this list; otherwise it animates back.
         swipeDx = null;
@@ -210,7 +208,6 @@
   class={["row-card", row.status]}
   class:crossed={row.crossed_out}
   class:played={row.played}
-  class:binned={row.binned}
   class:swipeable
   class:swiping={tracking}
   class:swipe-right={swipeDx !== null && swipeDx > 0}
@@ -296,15 +293,6 @@
         >
           <Icon name="promote" />
         </button>
-      {:else if context === "bin"}
-        <button
-          type="button"
-          title="Un-bin"
-          aria-label="Un-bin"
-          onclick={() => actions.toggleBinned(row.uid)}
-        >
-          <Icon name="restore" />
-        </button>
       {:else if context === "played-edit"}
         <button
           type="button"
@@ -345,12 +333,7 @@
           <Icon name="played" />
         </button>
       {:else if context === "requests"}
-        <button
-          type="button"
-          title="Bin"
-          aria-label="Bin"
-          onclick={() => actions.toggleBinned(row.uid)}
-        >
+        <button type="button" title="Bin" aria-label="Bin" onclick={() => actions.bin(row.uid)}>
           <Icon name="bin" />
         </button>
       {/if}

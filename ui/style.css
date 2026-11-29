@@ -1554,8 +1554,7 @@ body.room-mode .settings-toggle {
 #session-view.room .fresh-intro,
 #session-view.room .setlist-actions,
 #session-view.room #add,
-#session-view.room #review,
-#session-view.room #bin-group {
+#session-view.room #review {
   display: none;
 }
 .room-top {
@@ -1681,9 +1680,6 @@ body.room-mode .settings-toggle {
 /* Solid, not dashed: dashed is for empty-state placeholders. */
 .row-group {
   margin: 0 0 var(--space-3);
-}
-#bin-group {
-  margin: var(--space-6) 0 0;
 }
 .group-toggle {
   display: flex;
@@ -1822,8 +1818,7 @@ body.room-mode .settings-toggle {
 .row-card.played {
   opacity: 0.5;
 }
-.row-card.crossed .match-title,
-.row-card.binned .match-title {
+.row-card.crossed .match-title {
   text-decoration: line-through;
 }
 

@@ -48,7 +48,8 @@ test("swipes: right promotes and plays, left bins and demotes, a short drag does
   await swipe(page, requestRow(page, "Jolene"), "right");
   await expect(upNextRow(page, "Jolene")).toBeVisible();
   await swipe(page, requestRow(page, "Hallelujah"), "left");
-  await expect(page.locator("#bin-group")).toContainText("1 binned");
+  await page.locator("#bin-confirm").tap();
+  await expect(requestRow(page, "Hallelujah")).toHaveCount(0);
 
   await swipe(page, upNextRow(page, "Jolene"), "left");
   await expect(requestRow(page, "Jolene")).toBeVisible();
@@ -124,7 +125,7 @@ test("votes toggle, and the pool sorts by them", async ({ phone }) => {
   await expect(jolene).toHaveText("1");
 });
 
-test("played and binned groups rescue their rows", async ({ phone }) => {
+test("the played group rescues its rows", async ({ phone }) => {
   const page = await phone();
   await threeQueued(page);
   await upNextRow(page, "Jolene").getByRole("button", { name: "Mark played" }).tap();

@@ -15,6 +15,8 @@ class Overlays {
   request = $state<{ entry: CatalogueEntry | null } | null>(null);
   whatsNew = $state.raw<WhatsNewEntry[] | null>(null);
   photo = $state<string | null>(null);
+  /** The uid of the row whose bin awaits a confirm. */
+  bin = $state<string | null>(null);
 }
 
 export const overlays = new Overlays();

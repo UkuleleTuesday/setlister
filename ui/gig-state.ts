@@ -7,29 +7,19 @@
 
 import type { Row } from "./types.js";
 
-type GigRow = Pick<Row, "played" | "playedAt" | "binned" | "binnedAt">;
+type GigRow = Pick<Row, "played" | "playedAt" | "binned">;
 
 export function setPlayed(row: GigRow, played: boolean, now = Date.now()): void {
   row.played = played;
   if (played) {
     row.playedAt = new Date(now).toISOString();
-    setBinned(row, false);
   } else {
     delete row.playedAt;
   }
 }
 
-export function setBinned(row: GigRow, binned: boolean, now = Date.now()): void {
-  row.binned = binned;
-  if (binned) {
-    row.binnedAt = new Date(now).toISOString();
-    setPlayed(row, false);
-  } else {
-    delete row.binnedAt;
-  }
-}
-
-// Row.svelte has no pressed Played or Bin button: these filters keep those rows out.
+// Row.svelte has no pressed Played button: these filters keep those rows out.
+// Binned rows are legacy (types.ts): nothing can reach them, so they stay hidden.
 export function workingUpNext<T extends GigRow>(rows: T[]): T[] {
   return rows.filter((row) => !row.played && !row.binned);
 }

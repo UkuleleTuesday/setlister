@@ -1,5 +1,5 @@
 <script lang="ts">
-  import BinGroup from "./BinGroup.svelte";
+  import BinSheet from "./BinSheet.svelte";
   import ErrorText from "./ErrorText.svelte";
   import Home from "./Home.svelte";
   import Icon from "./Icon.svelte";
@@ -407,8 +407,6 @@
             {onReviewChange}
           />
         {/key}
-
-        <BinGroup actions={rowActions} />
       {/if}
     </div>
   {:else}
@@ -460,6 +458,9 @@
 {/if}
 {#if organiser.sheet}
   <OrganiserSheet />
+{/if}
+{#if overlays.bin}
+  <BinSheet uid={overlays.bin} onclose={() => (overlays.bin = null)} />
 {/if}
 {#if overlays.whatsNew}
   <WhatsNewSheet entries={overlays.whatsNew} onclose={() => (overlays.whatsNew = null)} />
