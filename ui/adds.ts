@@ -100,12 +100,13 @@ export function confirmRequest({ entry, name, comment }: RequestAnswer) {
   }
   if (entry && organiserStatus.isOrganiser && organiserLocked()) return;
   // addByName re-checks duplicates: the lists may have moved while the sheet was open.
-  if (entry && addByName(entry, comment)) {
-    notices.requests.show(
-      organiserStatus.isOrganiser
-        ? `Added “${entry.title}”.`
-        : `Added “${entry.title}”. Next one in a minute.`,
-    );
+  if (!entry || !addByName(entry, comment)) return;
+  if (!organiserStatus.isOrganiser) {
+    notices.requests.show(`Added “${entry.title}”. Next one in a minute.`);
+  } else if (features.organiserAddsToUpNext) {
+    notices.upNext.show(`Added “${entry.title}” to the end of Up next.`);
+  } else {
+    notices.requests.show(`Added “${entry.title}”.`);
   }
 }
 
@@ -137,7 +138,7 @@ function addByName(entry: CatalogueEntry, comment: string): boolean {
     played: false,
     binned: false,
   };
-  night.requests.push(row);
+  (!room && features.organiserAddsToUpNext ? night.upNext : night.requests).push(row);
   const clientId = presence.getClientId();
   night.votes = seedAsker(night.votes, uid, clientId);
   persist();

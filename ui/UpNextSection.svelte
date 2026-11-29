@@ -2,11 +2,13 @@
   import { flushSync } from "svelte";
   import { on } from "svelte/events";
   import ExportActions from "./ExportActions.svelte";
+  import Icon from "./Icon.svelte";
   import RowCard, { type RowActions } from "./Row.svelte";
   import { workingUpNext } from "./gig-state.js";
   import RowGroup from "./RowGroup.svelte";
   import { lists, rowVote } from "./lists.svelte.js";
   import { night } from "./night.svelte.js";
+  import { notices } from "./notices.svelte.js";
   import { playedOrder } from "./recap.js";
   import { session } from "./session.svelte.js";
 
@@ -135,6 +137,16 @@
   <!-- Organisers know the drill; the room gets a line on what this is. -->
   <p id="upnext-hint" class="list-hint" hidden={visible.length === 0 || !lists.room}>
     Coming up, in order.
+  </p>
+  <p
+    id="upnext-feedback"
+    class={["flash-note", notices.upNext.tone === "error" ? "error" : "callout"]}
+    aria-live="polite"
+    hidden={!notices.upNext.text}
+  >
+    {#if notices.upNext.tone === "error"}<Icon name="error" />{/if}<span>
+      {notices.upNext.text}
+    </span>
   </p>
   <ul id="upnext-rows" bind:this={list} {@attach reorder}>
     {#each shown as row (row.uid)}

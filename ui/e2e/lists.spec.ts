@@ -230,3 +230,18 @@ test("on a narrow phone, a row's buttons drop under its title", async ({ phone }
   await page.setViewportSize({ width: 320, height: 800 });
   await expect.poll(async () => (await toolsTop()) >= (await titleBottom())).toBe(true);
 });
+
+test("with organiserAddsToUpNext, an organiser's tune joins the end of Up next", async ({
+  phone,
+}) => {
+  test.skip(!features.organiserAddsToUpNext, "features.organiserAddsToUpNext is off");
+  const page = await phone();
+  await startSession(page);
+  await addByName(page, "Jolene", { name: "Alex" });
+  await addByName(page, "Let It Be");
+  expect(await upNextTitles(page)).toEqual([bySong("Jolene").title, bySong("Let It Be").title]);
+  await expect(page.locator("#upnext-feedback")).toHaveText(
+    "Added “Let It Be” to the end of Up next.",
+  );
+  await expect(page.locator("#requests-rows > li")).toHaveCount(0);
+});
