@@ -11,11 +11,13 @@
     actions,
     onAddTune,
     onSnap,
+    onRequestLink,
     snapDisabled,
   }: {
     actions: RowActions;
     onAddTune: () => void;
     onSnap: () => void;
+    onRequestLink: () => void;
     snapDisabled: boolean;
   } = $props();
 
@@ -28,7 +30,9 @@
       ? lists.roomOpen
         ? "No requests yet. Be the first: tap Request a tune."
         : "No requests yet."
-      : "No requests yet. Snap the board, or add one above.",
+      : lists.addLocked
+        ? "No requests yet."
+        : "No requests yet. Snap the board, or add one above.",
   );
 </script>
 
@@ -48,21 +52,28 @@
   </p>
   <!-- Pinned to the bottom of the screen (style.css), so a shouted request
        goes in from anywhere in the lists. -->
-  <div id="manual-add" class="manual-add">
-    <button type="button" class="songbook-trigger btn btn-primary btn-lg" onclick={onAddTune}>
-      <Icon name="add" /><span class="btn-label">Add a tune</span>
-    </button>
-    <!-- A button, not a <label> for the file input, so keyboards and switch
-         access can use it. -->
-    <button
-      id="camera-button"
-      class="camera-button btn btn-soft btn-lg"
-      type="button"
-      disabled={snapDisabled}
-      onclick={onSnap}
-    >
-      <Icon name="camera" /><span class="btn-label">Snap the board</span>
-    </button>
+  <div id="manual-add" class={["manual-add", lists.addLocked && "locked"]}>
+    {#if lists.addLocked}
+      <p id="add-locked-note" class="add-locked-note">{lists.addLockedNote}</p>
+      <button id="add-locked-schedule" class="btn btn-soft" type="button" onclick={onRequestLink}>
+        Schedule<Icon name="forward" />
+      </button>
+    {:else}
+      <button type="button" class="songbook-trigger btn btn-primary btn-lg" onclick={onAddTune}>
+        <Icon name="add" /><span class="btn-label">Add a tune</span>
+      </button>
+      <!-- A button, not a <label> for the file input, so keyboards and switch
+           access can use it. -->
+      <button
+        id="camera-button"
+        class="camera-button btn btn-soft btn-lg"
+        type="button"
+        disabled={snapDisabled}
+        onclick={onSnap}
+      >
+        <Icon name="camera" /><span class="btn-label">Snap the board</span>
+      </button>
+    {/if}
   </div>
   <!-- Shown by mode CSS only, not `hidden`, so a room device loading a closed
        session never flashes a control it can't use. -->
