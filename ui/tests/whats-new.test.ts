@@ -139,10 +139,12 @@ describe("whats-new.json hygiene", () => {
     expect(new Set(dates).size).toBe(dates.length);
   });
 
-  it("keeps a day to at most 3 items: merge or drop, don't append", () => {
-    // Older entries predate the cap and stay as published.
-    for (const entry of WHATS_NEW.filter((e) => e.date >= "2026-08-05")) {
-      expect(entry.items.length, entry.date).toBeLessThanOrEqual(3);
+  it("keeps every item to one short sentence: a new change gets a new item", () => {
+    for (const entry of WHATS_NEW) {
+      for (const item of entry.items) {
+        expect(item.match(/[.!?](?=\s|$)/g)?.length ?? 0, item).toBe(1);
+        expect(item.length, item).toBeLessThanOrEqual(120);
+      }
     }
   });
 });

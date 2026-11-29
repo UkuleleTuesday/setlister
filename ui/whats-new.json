@@ -1,132 +1,79 @@
 [
   {
     "date": "2026-11-29",
-    "items": [
-      "Setlister goes dark when your phone does, so it's easier on the eyes in a dim pub.",
-      "Organisers add tunes on the request link's schedule too: a night planned ahead stays shut until requests open, unless you open the link by hand.",
-      "Binning a request now asks first, then takes it off the list for good, so there's no more pile of binned tunes at the bottom."
-    ]
+    "items": ["Setlister goes dark when your phone does, so it's easier on the eyes in a dim pub."]
   },
   {
     "date": "2026-11-28",
     "items": [
-      "Home tells you whether requests are open and how the night is going, and tonight's card has a Request a tune button that opens the songbook straight away.",
-      "Requests now open two hours before the night starts, instead of half an hour, so you can ask for a tune on your way. Once you've asked for or backed a tune, a note at the bottom of the room view says how to chip in to the club if you'd like to. Not now hides it for the night.",
-      "Tidier lists: every tune leads with its page, title over artist, says who requested it, and a thumbs up shows how many want it; organisers get arrows to move tunes, and Add a tune and Snap the board stay at the bottom of the screen. Snap the board waits while a photo is still being read or checked, a scan you walk away from no longer adds its tunes to another night, tunes you're still checking from a scan are still there if the page reloads, and the songs offered when you fix a scanned tune are easier to tap. Snapping too often in a row now says how many seconds to wait, and a tune you add, move or bin no longer vanishes when someone else's change lands at the same moment. Organisers can keep the screen on while the session is active, in Settings. Problems now show in red, right where they happened, and a change that didn't save says so instead of quietly disappearing."
+      "Requests open two hours before the night starts, so you can ask for a tune on your way.",
+      "Tonight's card on home has a Request a tune button."
     ]
   },
   {
     "date": "2026-11-27",
     "items": [
-      "Home gets a fresh look: the next night sits up top, ready to open, past nights are grouped by month, and opening one shows a recap of what got played (organisers can tap Edit to fix it). The request view has its All sessions button back. Organisers can give a night a short note, like a change of venue, and everyone sees it on home and at the top of the night; a past night keeps its note on its recap, and Edit changes it.",
-      "Session controls live where you look: tap the request link pill to open or close requests with one switch, tap the night's name for its songbook, and Share is just for sharing, now beside Settings in a header that matches on every page. Settings is down to your name, and until you pick one it shows the name the room already sees you by.",
-      "When a scan isn't sure of a tune, review offers its runner-up songs to pick in one tap, the old copy and download buttons are gone, anything that opens more ends in a little arrow, and a stray tap beside a half-typed request no longer throws it away. Days before a night, the request link says which day it opens, and the room is told when requests open instead of that they're closed for tonight."
+      "Home has a fresh look, and opening a past night shows a recap of what got played.",
+      "Organisers can give a night a short note, like a change of venue, for everyone to see."
     ]
   },
   {
     "date": "2026-11-26",
     "items": [
-      "One link for everyone: the share link now opens the request view, and running the night (starting a session, the running order, the request link) needs the organiser link from the organisers' chat.",
-      "When the request link opens or closes on its own schedule, phones on it catch up within a minute: thumbs up switch on and off without a reload.",
-      "Ticking \"Include crossed-out rows\" now wakes the copy and download buttons straight away."
-    ]
-  },
-  {
-    "date": "2026-11-17",
-    "items": [
-      "Page numbers stay right when the songbook gets its weekly refresh: a phone that left the app open since last week now picks up the new book instead of adding tunes with old pages."
-    ]
-  },
-  {
-    "date": "2026-10-21",
-    "items": [
-      "Played tunes now remember when they were ticked off: open the played group to see the time next to each one, and binned tunes do the same in the Bin. The JSON download carries the times too."
+      "One link for everyone: the share link opens the request view, and running the night needs the organiser link."
     ]
   },
   {
     "date": "2026-10-06",
-    "items": [
-      "The request link now opens with what it's for, a big Request a tune button, and when requests close (10:30pm by default; organisers can tap the request link pill to change it).",
-      "Request a tune opens the whole songbook, searchable by title, artist or page, with tonight's played and requested tunes marked; tap one already asked for to thumbs it up.",
-      "Thumbs up now say \"You\" once you want a tune and \"+1\" to join in, and organisers get Add a tune and Snap the board side by side."
-    ]
+    "items": ["Request a tune opens the whole songbook, searchable by title, artist or page."]
   },
   {
     "date": "2026-08-25",
     "items": [
-      "Name amnesty: everyone's saved name has been reset, so set your real one when the app asks (it also lives in settings). Every time someone puts in a fake name, a puppy dies.",
-      "Requests can now carry a comment: tap \"Add a comment\" next to the quick-add field, or fill in the optional box when confirming a request from the room, and the note shows under the tune (\"it's Sam's birthday!\").",
-      "The full-app link now always opens the full app, even on a phone that's been living in the requests view. The request link keeps that phone in the room view as before."
+      "Name amnesty: saved names have been reset, so set your real one when the app asks (every fake name costs a puppy).",
+      "Requests can carry a comment, like \"it's Sam's birthday!\"."
     ]
   },
   {
     "date": "2026-08-22",
-    "items": [
-      "Every session now has its own songbook: pick it when planning the night (the usual book is preselected), and everyone who joins searches that book. Need to switch mid-session? The songbook setting now changes it for the whole session at once.",
-      "Thumbs up now works on Up next as well as the pool, so the room can still say it wants a tune after it's been queued. The running order doesn't budge: the count is a nudge for whoever's picking, not a re-sort."
-    ]
+    "items": ["Every session has its own songbook, picked when you plan the night."]
   },
   {
     "date": "2026-08-19",
-    "items": [
-      "The request link now opens and closes itself around the night, half an hour before start until 4am by default. The share panel switch still overrides it: force it open, close it early, or set your own times instead."
-    ]
+    "items": ["The request link opens and closes itself around the night."]
   },
   {
     "date": "2026-08-11",
-    "items": [
-      "The request link now shows the whole night: Up next and the played count appear above the pool, so a phone on the room view can follow the set as it happens. Looking only, of course. The running order still belongs to the stage."
-    ]
-  },
-  {
-    "date": "2026-08-10",
-    "items": [
-      "One planned night at a time: while a session is coming up, starting another shared one is blocked — open the planned night instead, so requests don't split across two half-started Tuesdays. Unlisted sessions are unaffected."
-    ]
+    "items": ["The request link shows the whole night, so you can follow the set as it happens."]
   },
   {
     "date": "2026-08-09",
-    "items": [
-      "The home screen now leads with Coming up: the next session shows as a big card, so on a club night one tap gets you in, and a night set up in advance is right there for early requests.",
-      "Further prepped nights queue under the same heading, and past nights have moved to their own list below, with older ones tucked behind a tap."
-    ]
+    "items": ["Home leads with the next session, one tap away."]
   },
   {
     "date": "2026-08-08",
-    "items": [
-      "Requesting from the room now asks you to confirm before your tune goes in, because there's no taking it back once it's in the pool. There's also a minute's pause between requests, so one very keen phone can't fill the whole night on its own.",
-      "Had enough requests? Switch the request link to View only in the share panel. People can still open it and watch tonight's pool, they just can't add to it, and the whiteboard of wishes carries on as usual.",
-      "Say what you want to play: give any request a thumbs up and the pool sorts itself, most wanted first. Everyone gets one vote per song, phones on the request link included, and asking for a song already counts as yours. Songs off the whiteboard start level with the rest, so nothing is penalised for arriving on the board."
-    ]
+    "items": ["Give any request a thumbs up and the pool sorts itself, most wanted first."]
   },
   {
     "date": "2026-08-06",
     "items": [
-      "Take requests from the room: “Share request link” in the share panel opens a requests-only view. Anyone who gets the link can add tunes (with their name) from their own phone, without being able to touch the running order."
+      "Take requests from the room: the request link lets anyone add tunes from their own phone."
     ]
   },
   {
     "date": "2026-08-05",
     "items": [
-      "Every night is now its own session, named by its date. Starting a new one no longer wipes the last, and the app opens on the club's session history so you can revisit a past night or set one up in advance.",
-      "Now called Setlister, the app got a session-screen redesign: the night's date is the title, the next tune is highlighted, adding by name sits right above the request pool, a fresh night opens on just the camera, and copy/download live on the “Up next” heading.",
-      "Snapping the board is faster and no longer a one-way wait: the photo is shrunk on your phone before it's sent, clear matches go straight to Requests (you only review what the scanner wasn't sure about, and nothing already listed is added twice), and a slow scan can be cancelled instead of leaving you stuck."
+      "Every night is its own session, so starting a new one no longer wipes the last.",
+      "The app is now called Setlister."
     ]
   },
   {
     "date": "2026-07-18",
-    "items": [
-      "See who's here: shared sessions show everyone currently connected.",
-      "Played songs collapse into a one-line count above Up next.",
-      "The Bin now lives inside Requests as a collapsed group."
-    ]
+    "items": ["See who's here: shared sessions show everyone currently connected."]
   },
   {
     "date": "2026-07-16",
-    "items": [
-      "Swipe a song sideways to move it between Up next and Requests.",
-      "Drag-to-reorder now follows your finger."
-    ]
+    "items": ["Swipe a song sideways to move it between Up next and Requests."]
   },
   {
     "date": "2026-07-15",
@@ -134,7 +81,7 @@
       "Share a session: everyone with the link sees the same lists, live.",
       "Set your name in settings, and songs will show who added them.",
       "Swipe right to mark a song played, swipe left to bin it.",
-      "Requests and Up next are separate lists. Promote what you'll actually play.",
+      "Requests and Up next are separate lists: promote what you'll actually play.",
       "Type-ahead songbook search when adding a request by name."
     ]
   },
