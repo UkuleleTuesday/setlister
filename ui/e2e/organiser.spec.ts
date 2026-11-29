@@ -6,6 +6,7 @@ import {
   setOrganiserKey,
   test,
 } from "./fixtures.js";
+import { features } from "../features.js";
 import { addByName, setRequests, startSession } from "./steps.js";
 
 test("a room phone gets the request view, and the link makes it an organiser's", async ({
@@ -169,6 +170,7 @@ test("a failed registration says why in plain words", async ({ phone, allowConso
 test("organisers add on the request schedule: a night ahead is shut until the link opens", async ({
   phone,
 }) => {
+  test.skip(!features.organiserAddSchedule, "features.organiserAddSchedule is off");
   const organiser = await phone();
   await organiser.setViewportSize({ width: 320, height: 640 });
   await organiser.goto("/");

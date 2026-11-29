@@ -1,4 +1,5 @@
 import { exportedRows } from "./export.js";
+import { features } from "./features.js";
 import { night } from "./night.svelte.js";
 import * as presence from "./presence.js";
 import { openingSoonNote, organiserLockedNote, requestsClosedNote } from "./request-window.js";
@@ -23,7 +24,10 @@ class Lists {
   // Organisers add on the room's schedule too. Editing a past night is the
   // exception: backfilling it is the point.
   addLocked = $derived(
-    !this.room && !session.link.organiserOpen && !(session.past && view.editingPast),
+    features.organiserAddSchedule &&
+      !this.room &&
+      !session.link.organiserOpen &&
+      !(session.past && view.editingPast),
   );
   addLockedNote = $derived(organiserLockedNote(session.link.window, session.now));
   // Copying "" or downloading `{rows: []}` would be traps, so export disables.

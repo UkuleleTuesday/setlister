@@ -4,6 +4,7 @@ import { API_BASE } from "./api.js";
 import { adoptCatalogue, catalogue } from "./catalogue.svelte.js";
 import { downscaleImage } from "./downscale.js";
 import { duplicateLabel, findDuplicate, matchKey } from "./dupes.js";
+import { features } from "./features.js";
 import { night } from "./night.svelte.js";
 import { notices } from "./notices.svelte.js";
 import { overlays } from "./overlays.svelte.js";
@@ -34,7 +35,9 @@ function newUid(): string {
 // lists.addLocked on a fresh clock, for a tap that raced the bar locking. The
 // bar then says why, so no notice.
 function organiserLocked(): boolean {
-  return !linkNow().organiserOpen && !(session.past && view.editingPast);
+  return (
+    features.organiserAddSchedule && !linkNow().organiserOpen && !(session.past && view.editingPast)
+  );
 }
 
 export function pickSong(entry: CatalogueEntry) {
