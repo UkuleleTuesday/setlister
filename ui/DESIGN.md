@@ -43,20 +43,20 @@ mobile-first: phone and touch come first, desktop is a bonus.
 
 ## Foundations
 
-| Group       | Tokens                                                                                     | Notes                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Brand       | `--accent`, `--accent-fill`, `--accent-soft`, `--on-accent(-muted, -divider)`              | `--accent-fill` is the primary gradient. `--accent-bright` only feeds it.             |
-| Surfaces    | `--bg`, `--card`, `--surface-sunken`, `--border`, `--divider`, `--scrim`, `--scrim-strong` | `--border` outlines controls and cards. `--divider` is for hairlines inside them.     |
-| Text        | `--text`, `--text-secondary`, `--muted`                                                    | `--muted` is the lightest text that passes AA.                                        |
-| Status      | `--confirmed(-strong, -soft)`, `--review`, `--conflict(-soft)`, `--unmatched`              | `-soft` for backgrounds, `-strong` for text on `-soft`.                               |
-| Type        | `--text-micro` … `--text-3xl`, `--text-display`, `--weight-*`, `--tracking-caps/-tight`    | `--text-display` is the home hero's night only. Inputs never go below `--text-base`.  |
-| Space       | `--space-1` (0.2rem) … `--space-10` (2rem)                                                 | Steps of 0.2rem.                                                                      |
-| Radius      | `--radius-xs` 6, `-sm` 8, `-md` 12, `-lg` 16, `-full`                                      | Badges `xs`, inputs and menus `sm`, cards and buttons `md`, sheets and big CTAs `lg`. |
-| Elevation   | `--shadow-xs`, `-card`, `-raised`, `-cta`, `-popover`, `-modal`                            | Lowest to highest. `-raised` marks "next" and "upcoming".                             |
-| Layers      | `--z-lifted`, `-bar`, `-popover`, `-menu`, `-sheet`, `-lightbox`                           | `-bar` is the pinned add bar: over rows, under popovers.                              |
-| Motion      | `--duration-fast`, `--duration-base`, `--ease`                                             | Animations go inside a `prefers-reduced-motion` guard.                                |
-| Interaction | `--tap-min`, `--pressed-opacity`, `--disabled-opacity`, `--focus-ring`                     |                                                                                       |
-| Layout      | `--page-max`, `--control-size`                                                             | The column every view shares. Icon-buttons and the pills beside them.                 |
+| Group       | Tokens                                                                                                                         | Notes                                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Brand       | `--accent`, `--accent-control`, `--accent-text`, `--accent-fill`, `--accent-soft`, `--on-accent(-muted, -divider, -confirmed)` | `--accent` fills big surfaces, `--accent-control` small ones (voted pill, switch, badge), `--accent-text` is accent as text. `--accent-fill` is the primary gradient; `--accent-bright` only feeds it. |
+| Surfaces    | `--bg`, `--card`, `--surface-sunken`, `--border`, `--divider`, `--scrim`, `--scrim-strong`                                     | `--border` outlines controls and cards. `--divider` is for hairlines inside them.                                                                                                                      |
+| Text        | `--text`, `--text-secondary`, `--muted`                                                                                        | `--muted` is the lightest text that passes AA.                                                                                                                                                         |
+| Status      | `--confirmed(-strong, -soft, -tint)`, `--review`, `--conflict(-soft, -tint)`, `--unmatched`, `--on-status`                     | `-soft` for backgrounds, `-strong` for text on `-soft`, `-tint` for washes (swipe hints). `--on-status` is text on a status fill.                                                                      |
+| Type        | `--text-micro` … `--text-3xl`, `--text-display`, `--weight-*`, `--tracking-caps/-tight`                                        | `--text-display` is the home hero's night only. Inputs never go below `--text-base`.                                                                                                                   |
+| Space       | `--space-1` (0.2rem) … `--space-10` (2rem)                                                                                     | Steps of 0.2rem.                                                                                                                                                                                       |
+| Radius      | `--radius-xs` 6, `-sm` 8, `-md` 12, `-lg` 16, `-full`                                                                          | Badges `xs`, inputs and menus `sm`, cards and buttons `md`, sheets and big CTAs `lg`.                                                                                                                  |
+| Elevation   | `--shadow-xs`, `-card`, `-raised`, `-cta`, `-popover`, `-modal`, `-lifted`, `--aside-edge`                                     | Lowest to highest. `-raised` marks "next" and "upcoming". `-lifted` is a dragged row.                                                                                                                  |
+| Layers      | `--z-lifted`, `-bar`, `-popover`, `-menu`, `-sheet`, `-lightbox`                                                               | `-bar` is the pinned add bar: over rows, under popovers.                                                                                                                                               |
+| Motion      | `--duration-fast`, `--duration-base`, `--ease`                                                                                 | Animations go inside a `prefers-reduced-motion` guard.                                                                                                                                                 |
+| Interaction | `--tap-min`, `--pressed-opacity`, `--disabled-opacity`, `--focus-ring`, `--press`, `--control-off`                             | `--press` tints a held control. `--control-off` is a switch's off track.                                                                                                                               |
+| Layout      | `--page-max`, `--control-size`                                                                                                 | The column every view shares. Icon-buttons and the pills beside them.                                                                                                                                  |
 
 ## Components
 
@@ -142,8 +142,8 @@ Every view is `.app-header`, then `main`, in one `--page-max` column.
 1. **Icon and count only.** A thumbs-up shows the `want` icon and how many
    want the tune ("2"), never words like "You" or "+1": rows are tight
    beside the page tile. No count until someone wants it.
-2. **Filled means you're in.** The pill fills with `--accent` once you've
-   voted; outlined otherwise. Read-only counts, such as the songbook's
+2. **Filled means you're in.** The pill fills with `--accent-control` once
+   you've voted; outlined in `--accent-text` otherwise. Read-only counts, such as the songbook's
    tonight tag, follow the same icon, count and fill.
 3. **The label says the rest.** The `aria-label` spells out who wants it
    ("You and 1 other want this one"), since the pill alone can't.
@@ -190,7 +190,31 @@ Every view is `.app-header`, then `main`, in one `--page-max` column.
    Never raw error text or codes; log those with `console.warn`. Whimsical is
    fine, errors included, as long as it stays clear.
 
+## Dark mode
+
+The phone's setting decides: `@media (prefers-color-scheme: dark)` redefines
+the colour and shadow tokens on `:root`, and `color-scheme: light dark` darkens
+native inputs. Components never get dark-only rules; if one breaks on dark, it
+needs a token, not an override.
+
+- **Three purples.** In light they're one value. In dark, `--accent`
+  (`#4f1aa3`) stays deep for big fills, `--accent-control` (`#7e52d9`) is bright
+  enough that a small "on" outshines "off", and `--accent-text` (`#c6a6ff`) is
+  the only accent that reads as text on `--card`. Text on a light surface
+  inside an accent fill, like `.btn-on-accent`, keeps `--accent`.
+- **Surfaces** are warm violet-black: `--bg` `#16131b`, `--card` `#221d28`.
+  `--surface-sunken` (`#100d14`) is darker than `--bg`, so tiles read as
+  recessed; asides add `--aside-edge` so they don't vanish.
+- **Text** is `#ece7f1`, `#c4bdcb` and `--muted` `#9d95a6`, all AA on `--bg`
+  and `--card`.
+- **Status** lightens: green `#6cc070`, orange `#ffa048`, red `#f25e52`. Their
+  fills take `--on-status` (dark) text.
+- **Elevation.** `--shadow-card`, `-raised` and `-modal` open with a 1px ring
+  (`--border`, or purple for raised), since shadows barely show on dark.
+- `theme-color` in `index.html` has one `<meta>` per scheme, matching `--bg`.
+
 ## Exceptions
 
 The scan overlay (`.scan-*`) and the photo lightbox sit on top of a photo and
-use their own dark violet palette on purpose.
+use their own dark violet palette on purpose, in both schemes. The lightbox's
+close icon is `--accent`, not `--text`, as its button stays near-white.
