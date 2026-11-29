@@ -24,10 +24,10 @@ The UI is mobile-first.
 - Keep runtime deps minimal and justified.
 - **User-visible changes are captured via the "What's New" feature, in the same PR.** The in-app
   changelog.
-  - **Significant user-visible changes only**: what a player would notice, for players at
-    the club, not commit readers. Most PRs don't get an item. Leave out small
-    fixes, polish, edge cases, error handling, refactors, fixes to unreleased
-    work and internal tooling.
+  - **Significant user-visible changes only**: what a player would notice, for
+    players at the club, not commit readers. Most PRs don't get an item. Leave
+    out small fixes, polish, edge cases, error handling, refactors, fixes to
+    unreleased work and internal tooling.
   - **One item, one change, one short sentence.** A new change gets a new item;
     never extend an existing one.
   - Dates are ISO `YYYY-MM-DD`; the label renders via `Intl` at view time. Never
