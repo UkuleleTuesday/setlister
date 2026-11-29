@@ -26,7 +26,7 @@ The UI is mobile-first.
   in the same PR.** The in-app changelog, for players at the club, not commit
   readers. Most PRs don't get an item: skip small fixes, polish, edge cases,
   error handling, refactors and internal tooling.
-  - **One item, one change, one short sentence.** Never extend an existing item.
+  - **One item, one change, one short sentence.**
   - Dates are ISO `YYYY-MM-DD`; the label renders via `Intl` at view time. Never
     store a formatted date.
   - **One entry per date**, read as a single release note. Re-edit it to merge
