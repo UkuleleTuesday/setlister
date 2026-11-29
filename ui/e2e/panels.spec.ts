@@ -146,7 +146,7 @@ test("an unnamed phone sees the name the room knows it by, and Here now points t
   await expect(page.locator("#share-panel")).toBeHidden();
   const name = page.locator("#player-name");
   await expect(name).toBeFocused();
-  await expect(name).toHaveAttribute("placeholder", anon);
+  await expect(name).toHaveAttribute("placeholder", "e.g. Sam");
   await expect(page.locator("#player-name-help")).toHaveText(
     `Until you add one, the room sees you as ${anon}.`,
   );

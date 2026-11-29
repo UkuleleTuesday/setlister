@@ -4,7 +4,6 @@
 -->
 <script lang="ts">
   import ErrorText from "./ErrorText.svelte";
-  import { getAnonName } from "./presence.js";
   import { onMount } from "svelte";
   import Sheet from "./Sheet.svelte";
   import { night } from "./night.svelte.js";
@@ -70,7 +69,7 @@
         type="text"
         id="room-request-name"
         autocomplete="name"
-        placeholder={getAnonName()}
+        placeholder="e.g. Sam"
         bind:value={name}
         bind:this={nameInput}
         onkeydown={onEnter}

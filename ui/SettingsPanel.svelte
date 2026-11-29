@@ -64,7 +64,7 @@
       <input
         type="text"
         id="player-name"
-        placeholder={anonName}
+        placeholder="e.g. Sam"
         autocomplete="name"
         bind:this={nameInput}
         bind:value={() => night.name, onName}
