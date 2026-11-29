@@ -20,6 +20,7 @@
   import WhatsNewSheet from "./WhatsNewSheet.svelte";
   import { addFromBoard, confirmRequest, pickSong, scanBoard } from "./adds.js";
   import { scopeCatalogueToEdition } from "./catalogue.svelte.js";
+  import { lists } from "./lists.svelte.js";
   import { night } from "./night.svelte.js";
   import { notices } from "./notices.svelte.js";
   import { organiser } from "./organiser.svelte.js";
@@ -124,7 +125,7 @@
 
   // Once the link shuts, don't leave sheets offering taps that can't land.
   $effect(() => {
-    if (view.room && !session.link.open) {
+    if ((view.room && !session.link.open) || lists.addLocked) {
       overlays.request = null;
       overlays.songbook = false;
     }
@@ -369,7 +370,11 @@
         <!-- No `hidden` here: it would override the mode CSS. -->
         <div class="fresh-intro">
           <h2>No tunes yet</h2>
-          <p>Snap the whiteboard, or add tunes from the songbook.</p>
+          <p>
+            {lists.addLocked
+              ? "Tunes go in while requests are open."
+              : "Snap the whiteboard, or add tunes from the songbook."}
+          </p>
         </div>
 
         <UpNextSection
@@ -382,6 +387,7 @@
           actions={rowActions}
           onAddTune={() => (overlays.songbook = true)}
           onSnap={() => scanFlow?.pickPhoto()}
+          onRequestLink={openRequestLink}
           snapDisabled={scanBusy}
         />
 

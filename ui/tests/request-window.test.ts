@@ -12,6 +12,7 @@ import {
   minutesUntilOpen,
   openingSoonLabel,
   openingSoonNote,
+  organiserLockedNote,
   requestsClosedNote,
   resolveWindow,
   roomNote,
@@ -369,6 +370,51 @@ describe("linkState and its wording", () => {
     expect(after.open).toBe(false);
     expect(switchHelp(null, after, created)).toMatch(/^On schedule, closed at /);
     expect(scheduleLabel(after.window, created)).toMatch(/^\S+ \S+ to /);
+  });
+});
+
+describe("organisers on the schedule", () => {
+  // Auto window: 18:00 to 22:30.
+  const created = at(2026, 7, 4, 20);
+  const auto = { requestsOpen: null, requestsOpensAt: null, requestsClosesAt: null };
+  const organiserOpen = (meta: Partial<Parameters<typeof linkState>[0]>, now: Date) =>
+    linkState({ ...auto, ...meta }, created, now).organiserOpen;
+
+  it("can add only inside the window in auto mode", () => {
+    expect(organiserOpen({}, at(2026, 7, 4, 17, 59))).toBe(false);
+    expect(organiserOpen({}, at(2026, 7, 4, 18))).toBe(true);
+    expect(organiserOpen({}, at(2026, 7, 4, 22, 30))).toBe(false);
+  });
+
+  it("keeps adding through View only, since the whiteboard carries on", () => {
+    expect(organiserOpen({ requestsOpen: false }, at(2026, 7, 4, 21))).toBe(true);
+    expect(organiserOpen({ requestsOpen: false }, at(2026, 7, 4, 23))).toBe(false);
+  });
+
+  it("can add whenever the link is forced open", () => {
+    expect(organiserOpen({ requestsOpen: true }, at(2026, 7, 1, 12))).toBe(true);
+  });
+
+  it("follows a moved window", () => {
+    const meta = { requestsClosesAt: at(2026, 7, 4, 23, 30) };
+    expect(organiserOpen(meta, at(2026, 7, 4, 23))).toBe(true);
+  });
+
+  it("can add a session with no date yet", () => {
+    expect(linkState(auto, null, at(2026, 7, 4, 12)).organiserOpen).toBe(true);
+  });
+
+  it("says when adding opens, or when it closed", () => {
+    const win = resolveWindow({ sessionCreatedAt: created });
+    expect(organiserLockedNote(win, at(2026, 7, 4, 12))).toMatch(
+      /^Adding opens with requests at\s.+\.$/,
+    );
+    expect(organiserLockedNote(win, at(2026, 7, 2, 12))).toMatch(
+      /^Adding opens with requests \S+ at\s.+\.$/,
+    );
+    expect(organiserLockedNote(win, at(2026, 7, 4, 23))).toMatch(
+      /^Adding closed with requests at .+\.$/,
+    );
   });
 });
 

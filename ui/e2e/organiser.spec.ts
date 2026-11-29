@@ -6,7 +6,7 @@ import {
   setOrganiserKey,
   test,
 } from "./fixtures.js";
-import { addByName, startSession } from "./steps.js";
+import { addByName, setRequests, startSession } from "./steps.js";
 
 test("a room phone gets the request view, and the link makes it an organiser's", async ({
   phone,
@@ -164,4 +164,48 @@ test("a failed registration says why in plain words", async ({ phone, allowConso
   await expect(message).not.toContainText("Firebase");
   await expect(page.locator("#organiser-retry")).toBeVisible();
   expect(await organiserRows()).toEqual([]);
+});
+
+test("organisers add on the request schedule: a night ahead is shut until the link opens", async ({
+  phone,
+}) => {
+  const organiser = await phone();
+  await organiser.setViewportSize({ width: 320, height: 640 });
+  await organiser.goto("/");
+  await expect(organiser.locator("#session-list-status")).toBeHidden();
+  await organiser.locator("#new-session").tap();
+  const d = new Date();
+  d.setDate(d.getDate() + 3);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  await organiser
+    .locator("#new-session-date")
+    .fill(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+  await organiser.locator("#new-session-start").tap();
+  await organiser.waitForURL(/[?&]session=/);
+
+  const bar = organiser.locator("#manual-add");
+  await expect(bar.locator("#add-locked-note")).toHaveText(
+    /^Adding opens with requests \S+ at\s.+\.$/,
+  );
+  await expect(bar.locator(".songbook-trigger")).toHaveCount(0);
+  await expect(bar.locator("#camera-button")).toHaveCount(0);
+  const box = (await bar.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+
+  await bar.locator("#add-locked-schedule").tap();
+  await organiser.locator("#request-link-switch").tap();
+  await expect(organiser.locator("#request-link-help")).toHaveText("Set by hand");
+  await organiser.locator("#request-link-close").tap();
+  await expect(bar.locator("#add-locked-note")).toHaveCount(0);
+  await addByName(organiser, "Jolene", { name: "Alex" });
+  await expect(organiser.locator("#requests-rows > li")).toHaveCount(1);
+});
+
+test("View only shuts the room's way in, not the organisers'", async ({ phone }) => {
+  const organiser = await phone();
+  await startSession(organiser);
+  await setRequests(organiser, false);
+  await expect(organiser.locator("#add-locked-note")).toHaveCount(0);
+  await addByName(organiser, "Jolene", { name: "Alex" });
+  await expect(organiser.locator("#requests-rows > li")).toHaveCount(1);
 });
