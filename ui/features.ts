@@ -10,5 +10,5 @@ export const features = {
   /** The room's Buy Me a Coffee note, after someone has asked for or backed a tune (#84). */
   supportNote: true,
   /** Organisers add tunes only on the request link's schedule, like the room. */
-  organiserAddSchedule: false,
+  organiserAddSchedule: true,
 };
