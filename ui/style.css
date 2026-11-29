@@ -4,14 +4,19 @@
 /* Design tokens. Full guide: DESIGN.md. Use a token, never a raw value; add a
    token here (and to DESIGN.md) before inventing a new one. */
 :root {
-  /* Brand */
+  /* Brand. --accent fills big surfaces, --accent-control small ones (a voted
+     pill, a switch, a badge), --accent-text is the accent as text. One value
+     in light; dark splits them, as deep purple text fails on a dark card. */
   --accent: #4a148c;
   --accent-bright: #5e1ca9;
+  --accent-control: #4a148c;
+  --accent-text: #4a148c;
   --accent-soft: #ede7f6;
   --accent-fill: linear-gradient(160deg, var(--accent-bright), var(--accent) 70%);
   --on-accent: #fff;
   --on-accent-muted: rgba(255, 255, 255, 0.8);
   --on-accent-divider: rgba(255, 255, 255, 0.2);
+  --on-accent-confirmed: #e7f2e7;
 
   /* Surfaces */
   --bg: #faf7f2;
@@ -35,6 +40,10 @@
   --conflict: #c62828;
   --conflict-soft: #fbe4e4;
   --unmatched: #616161;
+  /* Text on a --confirmed or --conflict fill: those go light in dark. */
+  --on-status: #fff;
+  --confirmed-tint: rgba(46, 125, 50, 0.18);
+  --conflict-tint: rgba(198, 40, 40, 0.14);
 
   /* Type */
   --font-sans: system-ui, -apple-system, sans-serif;
@@ -80,6 +89,9 @@
   --shadow-cta: 0 2px 8px rgba(74, 20, 140, 0.25);
   --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.15);
   --shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.3);
+  /* A row being dragged. No ring in dark: some rows already have a border. */
+  --shadow-lifted: 0 8px 32px rgba(0, 0, 0, 0.3);
+  --aside-edge: none;
 
   /* Layers */
   --z-lifted: 5;
@@ -98,13 +110,67 @@
   --tap-min: 44px;
   --pressed-opacity: 0.85;
   --disabled-opacity: 0.45;
-  --focus-ring: 2px solid var(--accent);
+  --focus-ring: 2px solid var(--accent-text);
+  --press: rgba(0, 0, 0, 0.06);
+  /* A switch's off track: 3:1 against the card, and behind a white knob. */
+  --control-off: #6b6b6b;
 
   /* Layout */
   --page-max: 560px;
   --control-size: 2.4rem;
 
-  color-scheme: light;
+  color-scheme: light dark;
+}
+
+/* Dark: the same tokens, new values. Only tokens go here, never components.
+   Text and --accent-text pass AA on --bg and --card; small fills and the off
+   switch are 3:1. Shadows barely show on dark, so the card, raised and modal
+   ones carry a 1px ring. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #4f1aa3;
+    --accent-bright: #6a2fc4;
+    --accent-control: #7e52d9;
+    --accent-text: #c6a6ff;
+    --accent-soft: #2e2140;
+
+    --bg: #16131b;
+    --card: #221d28;
+    /* Darker than --bg, so tiles still read as recessed. */
+    --surface-sunken: #100d14;
+    --border: #3d3545;
+    --divider: #2e2834;
+    --scrim: rgba(0, 0, 0, 0.6);
+    --scrim-strong: rgba(0, 0, 0, 0.9);
+
+    --text: #ece7f1;
+    --text-secondary: #c4bdcb;
+    --muted: #9d95a6;
+
+    --confirmed: #6cc070;
+    --confirmed-strong: #a8dcaa;
+    --confirmed-soft: #1c3320;
+    --review: #ffa048;
+    --conflict: #f25e52;
+    --conflict-soft: #2e1517;
+    --unmatched: #9e9aa3;
+    --on-status: #16131b;
+    --confirmed-tint: rgba(108, 192, 112, 0.22);
+    --conflict-tint: rgba(242, 94, 82, 0.2);
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow-card: 0 0 0 1px var(--border), 0 2px 8px rgba(0, 0, 0, 0.5);
+    --shadow-raised: 0 0 0 1px #5b4583, 0 4px 14px rgba(0, 0, 0, 0.55);
+    --shadow-cta: 0 4px 16px rgba(106, 47, 196, 0.3);
+    --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.6);
+    --shadow-modal: 0 0 0 1px var(--border), 0 12px 40px rgba(0, 0, 0, 0.7);
+    --shadow-lifted: 0 12px 40px rgba(0, 0, 0, 0.7);
+    /* Sunken on --bg nearly vanishes on dark. */
+    --aside-edge: inset 0 0 0 1px var(--border);
+
+    --press: rgba(255, 255, 255, 0.08);
+    --control-off: #6e6678;
+  }
 }
 
 * {
@@ -172,12 +238,12 @@ button:not(:disabled):active {
   background: var(--accent-fill);
 }
 .btn-soft {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-soft);
 }
 /* Only a confirm's verb, for work nobody can get back. */
 .btn-danger {
-  color: var(--on-accent);
+  color: var(--on-status);
   background: var(--conflict);
 }
 /* The one action on an --accent-fill surface. */
@@ -201,7 +267,7 @@ button:not(:disabled):active {
   border: none;
   background: none;
   cursor: pointer;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   /* ~44px hit area; the negative margin keeps the layout unchanged. */
@@ -274,7 +340,7 @@ button:not(:disabled):active {
   font-weight: var(--weight-bold);
   line-height: 1;
   color: var(--on-accent);
-  background: var(--accent);
+  background: var(--accent-control);
   border: 2px solid var(--bg);
   border-radius: var(--radius-full);
   pointer-events: none;
@@ -309,7 +375,7 @@ button:not(:disabled):active {
 .callout {
   padding: var(--space-3) var(--space-4);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   border-radius: var(--radius-md);
   font-size: var(--text-md);
 }
@@ -323,6 +389,7 @@ button:not(:disabled):active {
   padding: var(--space-6);
   background: var(--surface-sunken);
   border-radius: var(--radius-lg);
+  box-shadow: var(--aside-edge);
 }
 .aside-title {
   display: flex;
@@ -334,7 +401,7 @@ button:not(:disabled):active {
 }
 .aside-title .icon {
   flex: none;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .aside-text {
   margin: 0;
@@ -486,7 +553,8 @@ button:not(:disabled):active {
 }
 
 /* On/off that applies at once: <input type="checkbox" role="switch">. The
-   off track is --muted, not --border, to keep 3:1 against the card. */
+   knob stays white in both themes, so the tracks are picked for 3:1 against
+   the card and behind it. */
 .switch {
   -webkit-appearance: none;
   appearance: none;
@@ -496,7 +564,7 @@ button:not(:disabled):active {
   height: 1.6rem;
   margin: 0;
   border-radius: var(--radius-full);
-  background: var(--muted);
+  background: var(--control-off);
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease);
 }
@@ -508,12 +576,12 @@ button:not(:disabled):active {
   width: 1.2rem;
   height: 1.2rem;
   border-radius: 50%;
-  background: var(--card);
+  background: var(--on-accent);
   box-shadow: var(--shadow-xs);
   transition: transform var(--duration-fast) var(--ease);
 }
 .switch:checked {
-  background: var(--accent);
+  background: var(--accent-control);
 }
 .switch:checked::before {
   transform: translateX(1.15rem);
@@ -618,6 +686,7 @@ svg.icon.spin {
 
 /* Green like the presence dots: how many people are on this night. */
 .share-toggle .badge {
+  color: var(--on-status);
   background: var(--confirmed);
 }
 
@@ -743,7 +812,7 @@ svg.title-chevron {
   height: 0.5rem;
   border-radius: 50%;
   background: var(--confirmed);
-  box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.18);
+  box-shadow: 0 0 0 2px var(--confirmed-tint);
 }
 .presence-name {
   overflow-wrap: anywhere;
@@ -1077,10 +1146,10 @@ main {
 
 .session-item.upcoming .date-tile {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .session-item.upcoming .date-tile-day {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .home-intro {
   margin: 0 0 var(--space-5);
@@ -1109,7 +1178,7 @@ main {
   padding: var(--space-6) var(--space-6) var(--space-8);
 }
 .next-session-card .date-tile-lg {
-  background: var(--card);
+  background: var(--on-accent);
   color: var(--accent);
 }
 .next-session-card .date-tile-lg .date-tile-day {
@@ -1140,7 +1209,7 @@ main {
   height: 0.5rem;
   margin-right: var(--space-2);
   border-radius: var(--radius-full);
-  background: var(--confirmed-soft);
+  background: var(--on-accent-confirmed);
 }
 /* Space, not hairlines: each block's eyebrow already says where it starts.
    The only line is the open row's, marking the card's tap target. */
@@ -1211,7 +1280,7 @@ h2#past-heading {
 
 /* Quiet beside settings until there's news: then it tints and wears a dot. */
 .whats-new-banner.unseen {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 /* In flow, so its hit area clears the last entry and the divider. */
 .whats-new-earlier {
@@ -1665,15 +1734,15 @@ body.room-mode .settings-toggle {
 /* Home's "upcoming" tint: a label on the top row, not a gate. */
 .row-card.next-up .page-tile {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .row-card.next-up .page-tile .date-tile-day {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .next-tag {
   /* Its own line: inline with the title it would force mid-name wraps. */
   display: block;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: var(--text-micro);
   font-weight: var(--weight-bold);
   text-transform: uppercase;
@@ -1771,13 +1840,13 @@ body.room-mode .settings-toggle {
   color: var(--conflict);
 }
 .row-card.swipe-right .swipe-hint {
-  background: rgba(46, 125, 50, 0.18);
+  background: var(--confirmed-tint);
 }
 .row-card.swipe-right .swipe-hint-left {
   opacity: var(--swipe-progress, 0);
 }
 .row-card.swipe-left .swipe-hint {
-  background: rgba(198, 40, 40, 0.14);
+  background: var(--conflict-tint);
 }
 .row-card.swipe-left .swipe-hint-right {
   opacity: var(--swipe-progress, 0);
@@ -1805,7 +1874,7 @@ body.room-mode .settings-toggle {
   filter: brightness(1.15);
 }
 .warn-icon:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -1837,7 +1906,8 @@ body.room-mode .settings-toggle {
   border: none;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.92);
-  color: var(--text);
+  /* Not --text: that goes light in dark, on this fixed light button. */
+  color: var(--accent);
   font-size: var(--text-xl);
   line-height: 1;
   cursor: pointer;
@@ -1865,7 +1935,7 @@ body.room-mode .settings-toggle {
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   border-radius: var(--radius-xs);
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-md);
@@ -1910,7 +1980,7 @@ body.room-mode .settings-toggle {
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--card);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   cursor: pointer;
@@ -1964,9 +2034,9 @@ body.room-mode .settings-toggle {
   padding: 0 var(--space-2);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--card);
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
   border-radius: var(--radius-full);
 }
 .row-tools .vote-button .icon {
@@ -1980,7 +2050,8 @@ body.room-mode .settings-toggle {
 /* Accent, not green or red, so it stays distinct from played and binned. */
 .row-tools .vote-button.voted {
   color: var(--on-accent);
-  background: var(--accent);
+  background: var(--accent-control);
+  border-color: var(--accent-control);
 }
 .row-tools .vote-button.voted .icon {
   fill: currentColor;
@@ -2021,11 +2092,11 @@ body.room-mode .settings-toggle {
 }
 .drag-handle:active {
   cursor: grabbing;
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--press);
 }
 /* The handle is also the keyboard reorder control (arrow keys). */
 .drag-handle:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring);
   outline-offset: -2px;
   border-radius: var(--radius-md) 0 0 var(--radius-md);
 }
@@ -2036,7 +2107,7 @@ body.room-mode .settings-toggle {
   z-index: var(--z-lifted);
   opacity: 0.95;
   transform-origin: center;
-  box-shadow: var(--shadow-modal);
+  box-shadow: var(--shadow-lifted);
   transition: none;
   cursor: grabbing;
   will-change: transform;
@@ -2120,7 +2191,7 @@ body.room-mode .settings-toggle {
   height: 1em;
 }
 .tonight-tag.voted {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: var(--weight-semibold);
 }
 /* A filled thumb means you're in, as on the vote pill. */
