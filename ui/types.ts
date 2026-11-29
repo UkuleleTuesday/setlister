@@ -46,11 +46,10 @@ export interface Row {
   explanation: string;
   removed?: boolean;
   played?: boolean;
+  /** Legacy: binning now deletes the row. Older nights can still hold these, kept hidden. */
   binned?: boolean;
   /** ISO-8601 UTC, set with `played`. */
   playedAt?: string;
-  /** ISO-8601 UTC, set with `binned`. */
-  binnedAt?: string;
 }
 
 export type RequestsSwitch = "auto" | "open" | "closed";

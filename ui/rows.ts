@@ -1,7 +1,7 @@
 import type { RowActions } from "./Row.svelte";
 import { catalogue } from "./catalogue.svelte.js";
 import { exportPayload, exportText, exportedRows } from "./export.js";
-import { setBinned, setPlayed } from "./gig-state.js";
+import { setPlayed } from "./gig-state.js";
 import { night, nightSnapshot } from "./night.svelte.js";
 import { movePlayed } from "./recap.js";
 import * as presence from "./presence.js";
@@ -11,6 +11,7 @@ import * as sync from "./sync.js";
 import type { Row } from "./types.js";
 import { sendRoomWrite } from "./room-writes.js";
 import { organiserStatus } from "./organiser-status.svelte.js";
+import { overlays } from "./overlays.svelte.js";
 import { hasVoted, toggleVote } from "./votes.js";
 
 function withRow(uid: string, change: (row: Row) => void) {
@@ -28,7 +29,7 @@ function move(from: Row[], to: Row[], uid: string) {
   persist();
 }
 
-// Step past hidden (played/binned) rows, or a row burrows invisibly through a
+// Step past hidden (played, legacy binned) rows, or a row burrows invisibly through a
 // hidden cluster one keypress at a time.
 function moveBy(uid: string, delta: -1 | 1) {
   const list = night.upNext;
@@ -45,7 +46,7 @@ function moveBy(uid: string, delta: -1 | 1) {
 
 export const rowActions: RowActions = {
   togglePlayed: (uid) => withRow(uid, (row) => setPlayed(row, !row.played)),
-  toggleBinned: (uid) => withRow(uid, (row) => setBinned(row, !row.binned)),
+  bin: (uid) => (overlays.bin = uid),
   movePlayed: (uid, delta) => {
     if (movePlayed(night.upNext, uid, delta)) persist();
   },
@@ -69,8 +70,18 @@ export const rowActions: RowActions = {
   gesture: (active) => sync.setGestureActive(active),
 };
 
+// For good: nothing keeps a copy, so the confirm sheet comes first.
+export function binRow(uid: string) {
+  for (const list of [night.upNext, night.requests]) {
+    const index = list.findIndex((e) => e.uid === uid);
+    if (index !== -1) list.splice(index, 1);
+  }
+  delete night.votes[uid];
+  persist();
+}
+
 // `uids` holds the visible rows only: indexOf's -1 and the stable sort park
-// played/binned rows at the front, in order. Relied on: played songs belong on top.
+// played (and legacy binned) rows at the front, in order. Relied on: played songs belong on top.
 export function commitOrder(uids: string[]) {
   night.upNext.sort((a, b) => uids.indexOf(a.uid) - uids.indexOf(b.uid));
   persist();

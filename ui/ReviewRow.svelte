@@ -67,7 +67,6 @@
   class:crossed={row.crossed_out}
   class:removed={row.removed}
   class:played={row.played}
-  class:binned={row.binned}
   class:picker-open={menuOpen}
   data-uid={row.uid}
 >
