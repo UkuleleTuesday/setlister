@@ -31,8 +31,8 @@ The UI is mobile-first.
     store a formatted date.
   - **One entry per date**, read as a single release note. Re-edit it to merge
     items about the same feature or replace anything a later same-day change
-    made obsolete (nobody outside the repo saw the interim states), not to make
-    items longer. Lead with the biggest change.
+    made obsolete (nobody outside the repo saw the interim states). Lead with
+    the biggest change.
 - **No em dashes in copy.** Whimsical is fine as long as it stays clear.
 - **Never build anything that destroys other people's work.**
 
