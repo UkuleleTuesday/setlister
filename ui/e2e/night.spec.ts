@@ -1,4 +1,4 @@
-import { expect, storedLists, test } from "./fixtures.js";
+import { expect, storedLists, storedRowCount, test } from "./fixtures.js";
 import { addByName, startSession } from "./steps.js";
 
 test("opens on the session history", async ({ phone }) => {
@@ -8,7 +8,7 @@ test("opens on the session history", async ({ phone }) => {
   await expect(page.locator("#no-night")).toContainText("No night planned yet");
 });
 
-test("runs a night: add, promote, play, bin and restore, surviving a reload", async ({ phone }) => {
+test("runs a night: add, promote, play and bin, surviving a reload", async ({ phone }) => {
   const page = await phone();
   const id = await startSession(page);
 
@@ -36,15 +36,23 @@ test("runs a night: add, promote, play, bin and restore, surviving a reload", as
     .filter({ hasText: "Hallelujah" })
     .getByRole("button", { name: "Bin" })
     .tap();
-  await expect(requests.getByRole("listitem")).toHaveCount(0);
-  const bin = page.locator("#bin-group");
-  await bin.getByRole("button", { name: /1 binned/ }).tap();
-  await bin.getByRole("button", { name: "Un-bin" }).tap();
+  const sheet = page.locator("#bin-sheet");
+  await expect(sheet).toContainText("Bin “Hallelujah”?");
+  await sheet.getByRole("button", { name: "Keep it" }).tap();
+  await expect(sheet).toBeHidden();
   await expect(requests.getByRole("listitem").filter({ hasText: "Hallelujah" })).toBeVisible();
-  await expect(bin).toBeHidden();
 
-  await expect.poll(() => storedLists(id)).toEqual({ upNext: [], requests: ["Hallelujah"] });
+  await requests
+    .getByRole("listitem")
+    .filter({ hasText: "Hallelujah" })
+    .getByRole("button", { name: "Bin" })
+    .tap();
+  await sheet.getByRole("button", { name: "Bin tune" }).tap();
+  await expect(requests.getByRole("listitem")).toHaveCount(0);
+
+  await expect.poll(() => storedRowCount(id)).toBe(1);
+  await expect.poll(() => storedLists(id)).toEqual({ upNext: [], requests: [] });
   await page.reload();
   await expect(page.locator("#played-group")).toContainText("1 played");
-  await expect(requests.getByRole("listitem").filter({ hasText: "Hallelujah" })).toBeVisible();
+  await expect(requests.getByRole("listitem")).toHaveCount(0);
 });
