@@ -11,4 +11,6 @@ export const features = {
   supportNote: true,
   /** Organisers add tunes only on the request link's schedule, like the room. */
   organiserAddSchedule: true,
+  /** An organiser's Add a tune lands at the bottom of Up next, not in Requests. Scans still go to Requests. */
+  organiserAddsToUpNext: false,
 };

@@ -27,6 +27,7 @@ class Notice {
 export const notices = {
   // Long enough to read across the room, short enough not to look permanent.
   requests: new Notice(8000),
+  upNext: new Notice(8000),
   songbook: new Notice(6000),
   /** Page lines (DESIGN.md › Feedback): why home was bounced to, and what's wrong with this session. */
   home: new Notice(),

@@ -1404,7 +1404,8 @@ h2#past-heading {
 .flash-note.error {
   text-align: left;
 }
-#add-feedback {
+#add-feedback,
+#upnext-feedback {
   margin: 0 0 var(--space-4);
 }
 /* Pinned to the bottom edge, inside the page column, so adding is in reach
