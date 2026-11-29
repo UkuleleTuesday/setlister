@@ -24,7 +24,7 @@ The UI is mobile-first.
 - Keep runtime deps minimal and justified.
 - **User-visible changes are captured via the "What's New" feature, in the same PR.** The in-app
   changelog.
-  - **Major, visible changes only**: what a player would notice, for players at
+  - **Significant user-visible changes only**: what a player would notice, for players at
     the club, not commit readers. Most PRs don't get an item. Leave out small
     fixes, polish, edge cases, error handling, refactors, fixes to unreleased
     work and internal tooling.
