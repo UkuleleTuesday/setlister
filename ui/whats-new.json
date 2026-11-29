@@ -1,32 +1,20 @@
 [
   {
     "date": "2026-11-29",
-    "items": [
-      "Setlister goes dark when your phone does, so it's easier on the eyes in a dim pub.",
-      "Binning a tune asks first, then takes it off the list for good."
-    ]
+    "items": ["Setlister goes dark when your phone does, so it's easier on the eyes in a dim pub."]
   },
   {
     "date": "2026-11-28",
     "items": [
-      "Home says whether requests are open, and tonight's card has a Request a tune button.",
-      "Requests open two hours before the night starts, instead of half an hour.",
-      "Tidier lists: every tune shows its page, title, artist, who asked for it and how many want it.",
-      "Organisers can move tunes up and down with arrows.",
-      "Add a tune and Snap the board stay at the bottom of the screen.",
-      "Organisers can keep the screen on during a session, in Settings.",
-      "Once you've asked for a tune, a note in the room view says how to chip in to the club."
+      "Requests open two hours before the night starts, so you can ask for a tune on your way.",
+      "Tonight's card on home has a Request a tune button."
     ]
   },
   {
     "date": "2026-11-27",
     "items": [
-      "Home has a fresh look: the next night sits up top and past nights are grouped by month.",
-      "Opening a past night shows a recap of what got played.",
-      "Organisers can give a night a short note, like a change of venue, for everyone to see.",
-      "Organisers open or close requests with one switch, from the request link pill.",
-      "When a scan isn't sure of a tune, review offers its runner-up songs to pick in one tap.",
-      "Days before a night, the request link says which day requests open."
+      "Home has a fresh look, and opening a past night shows a recap of what got played.",
+      "Organisers can give a night a short note, like a change of venue, for everyone to see."
     ]
   },
   {
@@ -36,19 +24,8 @@
     ]
   },
   {
-    "date": "2026-11-17",
-    "items": ["Page numbers stay right when the songbook gets its weekly refresh."]
-  },
-  {
-    "date": "2026-10-21",
-    "items": ["Played tunes show what time they were ticked off."]
-  },
-  {
     "date": "2026-10-06",
-    "items": [
-      "The request link opens with a big Request a tune button and says when requests close.",
-      "Request a tune opens the whole songbook, searchable by title, artist or page."
-    ]
+    "items": ["Request a tune opens the whole songbook, searchable by title, artist or page."]
   },
   {
     "date": "2026-08-25",
@@ -59,38 +36,23 @@
   },
   {
     "date": "2026-08-22",
-    "items": [
-      "Every session has its own songbook, picked when you plan the night.",
-      "Thumbs up works on Up next too, as a nudge for whoever's picking."
-    ]
+    "items": ["Every session has its own songbook, picked when you plan the night."]
   },
   {
     "date": "2026-08-19",
-    "items": [
-      "The request link opens and closes itself around the night, on a schedule organisers can override."
-    ]
+    "items": ["The request link opens and closes itself around the night."]
   },
   {
     "date": "2026-08-11",
-    "items": [
-      "The request link shows the whole night: Up next and the played count sit above the pool."
-    ]
-  },
-  {
-    "date": "2026-08-10",
-    "items": ["Only one planned night at a time, so requests don't split across two Tuesdays."]
+    "items": ["The request link shows the whole night, so you can follow the set as it happens."]
   },
   {
     "date": "2026-08-09",
-    "items": ["Home leads with Coming up: the next session is a big card, one tap away."]
+    "items": ["Home leads with the next session, one tap away."]
   },
   {
     "date": "2026-08-08",
-    "items": [
-      "Give any request a thumbs up and the pool sorts itself, most wanted first.",
-      "Requests from the room ask you to confirm before they go in.",
-      "Organisers can switch the request link to View only once there are enough requests."
-    ]
+    "items": ["Give any request a thumbs up and the pool sorts itself, most wanted first."]
   },
   {
     "date": "2026-08-06",
@@ -102,24 +64,16 @@
     "date": "2026-08-05",
     "items": [
       "Every night is its own session, so starting a new one no longer wipes the last.",
-      "The app is now called Setlister, with a redesigned session screen.",
-      "Snapping the board is faster, and clear matches go straight to Requests."
+      "The app is now called Setlister."
     ]
   },
   {
     "date": "2026-07-18",
-    "items": [
-      "See who's here: shared sessions show everyone currently connected.",
-      "Played songs collapse into a one-line count above Up next.",
-      "The Bin now lives inside Requests as a collapsed group."
-    ]
+    "items": ["See who's here: shared sessions show everyone currently connected."]
   },
   {
     "date": "2026-07-16",
-    "items": [
-      "Swipe a song sideways to move it between Up next and Requests.",
-      "Drag-to-reorder now follows your finger."
-    ]
+    "items": ["Swipe a song sideways to move it between Up next and Requests."]
   },
   {
     "date": "2026-07-15",
