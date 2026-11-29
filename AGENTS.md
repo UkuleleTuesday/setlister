@@ -24,14 +24,17 @@ The UI is mobile-first.
 - Keep runtime deps minimal and justified.
 - **User-visible changes are captured via the "What's New" feature, in the same PR.** The in-app
   changelog.
-  - One short sentence per item, for players at the club, not commit readers.
-    Skip refactors, fixes to unreleased work, and internal tooling.
+  - **Major, visible changes only**: what a player would notice, for players at
+    the club, not commit readers. Leave out small fixes, polish, edge cases,
+    error handling, refactors, fixes to unreleased work and internal tooling.
+  - **One item, one change, one short sentence.** A new change gets a new item;
+    never extend an existing one.
   - Dates are ISO `YYYY-MM-DD`; the label renders via `Intl` at view time. Never
     store a formatted date.
-  - **Re-edit the day's entry, don't append.** One entry per date, read as a
-    single release note: merge items about the same feature, and drop or rewrite
-    anything a later same-day change made obsolete — nobody outside the repo saw
-    the interim states. Lead with the biggest change; three items a day, max.
+  - **One entry per date**, read as a single release note. Re-edit it to merge
+    items about the same feature or replace anything a later same-day change
+    made obsolete (nobody outside the repo saw the interim states), not to make
+    items longer. Lead with the biggest change.
 - **No em dashes in copy.** Whimsical is fine as long as it stays clear.
 - **Never build anything that destroys other people's work.**
 
