@@ -4,6 +4,7 @@ import { API_BASE } from "./api.js";
 import { adoptCatalogue, catalogue } from "./catalogue.svelte.js";
 import { downscaleImage } from "./downscale.js";
 import { duplicateLabel, findDuplicate, matchKey } from "./dupes.js";
+import { features } from "./features.js";
 import { night } from "./night.svelte.js";
 import { notices } from "./notices.svelte.js";
 import { overlays } from "./overlays.svelte.js";
@@ -18,9 +19,10 @@ import {
 import { persist } from "./save.js";
 import { sendRoomWrite } from "./room-writes.js";
 import { planScan, requestParse } from "./scan.js";
-import { linkNow } from "./session.svelte.js";
+import { linkNow, session } from "./session.svelte.js";
 import * as sync from "./sync.js";
 import type { CatalogueEntry, Row } from "./types.js";
+import { view } from "./view.svelte.js";
 import { organiserStatus } from "./organiser-status.svelte.js";
 import { ASKER, hasVoted, seedAsker } from "./votes.js";
 
@@ -30,12 +32,24 @@ function newUid(): string {
     : `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+// lists.addLocked on a fresh clock, for a tap that raced the bar locking. The
+// bar then says why, so no notice.
+function organiserLocked(): boolean {
+  return (
+    features.organiserAddSchedule && !linkNow().organiserOpen && !(session.past && view.editingPast)
+  );
+}
+
 export function pickSong(entry: CatalogueEntry) {
   const room = !organiserStatus.isOrganiser;
   // App closes the songbook when requests close, but a tap can race that.
   if (room && !linkNow().open) {
     overlays.songbook = false;
     notices.requests.show("Requests are closed. Try the whiteboard of wishes!");
+    return;
+  }
+  if (!room && organiserLocked()) {
+    overlays.songbook = false;
     return;
   }
   const existing = findDuplicate(night.upNext, night.requests, matchKey(entry));
@@ -84,6 +98,7 @@ export function confirmRequest({ entry, name, comment }: RequestAnswer) {
     notices.requests.show("Requests just closed. Try the whiteboard of wishes!");
     return;
   }
+  if (entry && organiserStatus.isOrganiser && organiserLocked()) return;
   // addByName re-checks duplicates: the lists may have moved while the sheet was open.
   if (entry && addByName(entry, comment)) {
     notices.requests.show(
