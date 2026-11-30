@@ -44,6 +44,24 @@ export function hydrateCatalogue(editionId: string) {
   restoreCached(editionId);
 }
 
+export function editionFor(editionId: string): Edition {
+  return (
+    catalogue.editions.find((e) => e.id === editionId) ?? {
+      id: editionId,
+      title: "",
+      description: "",
+    }
+  );
+}
+
+// The pick goes into the night now, as an edit to push like any other, not when
+// its catalogue lands: a snapshot in between would put the old book back.
+export function chooseEdition(editionId: string) {
+  night.edition = editionFor(editionId);
+  scopeCatalogueToEdition(editionId);
+  persist();
+}
+
 // On a cache miss, say "Loading" rather than serve matches from the wrong book.
 export function scopeCatalogueToEdition(editionId: string) {
   catalogue.editionId = editionId;
@@ -51,6 +69,7 @@ export function scopeCatalogueToEdition(editionId: string) {
     if (!restoreCached(editionId)) {
       catalogue.entries = [];
       catalogue.status = "loading";
+      loadedEditionId = null;
     }
     loadCatalogue(editionId);
   } else {
@@ -76,14 +95,10 @@ export async function loadEditions() {
 // Requests are sequenced: hopping between sessions with different books can
 // leave two fetches in flight, and the slower (stale) one must not win.
 let loadSeq = 0;
-// What a staleness re-check re-fetches. Not loadedEditionId: that lags a
-// switch in flight, and re-fetching it would supersede the switch.
-let loadEditionId: string | null = null;
 let loadAttemptAt = 0;
 
 export async function loadCatalogue(edition: string) {
   const seq = ++loadSeq;
-  loadEditionId = edition;
   loadAttemptAt = Date.now();
   const failed = () => {
     loadAttemptAt = 0; // retry on the next foreground, not in 15 min
@@ -95,7 +110,7 @@ export async function loadCatalogue(edition: string) {
     if (!res.ok) return failed();
     const data: CatalogueResponse = await res.json();
     if (seq !== loadSeq) return;
-    adoptCatalogue(data);
+    if (!adoptCatalogue(data, edition)) return;
     loadedEditionId = data.edition?.id || edition;
     // The edition is session state: push now so a book switch reaches peers
     // without waiting for the next list edit. No-op when nothing changed.
@@ -105,7 +120,11 @@ export async function loadCatalogue(edition: string) {
   }
 }
 
-export function adoptCatalogue(data: CatalogueResponse) {
+/** `requested`: the book asked for. False, and ignored, if the night has moved off it. */
+export function adoptCatalogue(data: CatalogueResponse, requested: string): boolean {
+  // A slow fetch or a scan sent before a book switch would otherwise put the
+  // old book back in night.edition, and the next push into the shared doc.
+  if (requested !== catalogue.editionId) return false;
   night.edition = data.edition;
   catalogue.entries = data.catalogue;
   catalogue.generatedAt = data.catalogue_generated_at || "";
@@ -117,11 +136,11 @@ export function adoptCatalogue(data: CatalogueResponse) {
       generatedAt: catalogue.generatedAt,
     });
   }
+  return true;
 }
 
 // The weekly regen shifts every page after a rotated song, and a phone tab
 // can live for days.
 export function refreshCatalogueIfStale() {
-  if (!loadEditionId) return;
-  if (catalogueNeedsRefresh(loadAttemptAt, Date.now())) loadCatalogue(loadEditionId);
+  if (catalogueNeedsRefresh(loadAttemptAt, Date.now())) loadCatalogue(catalogue.editionId);
 }
