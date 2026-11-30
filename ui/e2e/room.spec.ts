@@ -24,7 +24,7 @@ async function joinRoom(room: Page, id: string) {
 test("a tune added just before the request link changes stays, and reaches the room", async ({
   phone,
 }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   const id = await startSession(organiser);
   await addByName(organiser, "Jolene", { name: "Alex" });
   await setRequests(organiser, true);
@@ -34,18 +34,18 @@ test("a tune added just before the request link changes stays, and reaches the r
     .filter({ hasText: "Jolene" });
   await expect(jolene).toBeVisible();
 
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await joinRoom(room, id);
 });
 
 test("the room requests a tune and backs another, and the organiser sees both live", async ({
   phone,
 }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   const id = await openForRequests(organiser);
   await addByName(organiser, "Jolene", { name: "Alex" });
 
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await joinRoom(room, id);
 
   await addByName(room, "Let It Be", { name: "Sam" });
@@ -74,11 +74,11 @@ test("the room requests a tune and backs another, and the organiser sees both li
 });
 
 test("a tune already asked for gets a thumbs up instead of a copy", async ({ phone }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   const id = await openForRequests(organiser);
   await addByName(organiser, "Jolene", { name: "Alex" });
 
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await joinRoom(room, id);
   await room.locator(".songbook-trigger:visible").tap();
   await room
@@ -140,11 +140,11 @@ test("days before the night, the room hears when requests open, not that they're
 test("the room's Request a tune is pinned to the bottom, and goes when requests shut", async ({
   phone,
 }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   const id = await openForRequests(organiser);
   await addByName(organiser, "Jolene", { name: "Alex" });
 
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await room.setViewportSize({ width: 320, height: 640 });
   await joinRoom(room, id);
   const bar = room.locator("#manual-add");
@@ -163,12 +163,12 @@ test("the room's Request a tune is pinned to the bottom, and goes when requests 
 test("the coffee note waits until the room has asked for a tune, and Not now holds", async ({
   phone,
 }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   const id = await openForRequests(organiser);
   await addByName(organiser, "Jolene", { name: "Alex" });
   await expect(organiser.locator("#support-note")).toHaveCount(0);
 
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await joinRoom(room, id);
   await expect(room.locator("#support-note")).toHaveCount(0);
 
@@ -196,11 +196,11 @@ test("the coffee note waits until the room has asked for a tune, and Not now hol
 test("three quick opens of Settings unlock developer tools, which can always show the support note", async ({
   phone,
 }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   const id = await openForRequests(organiser);
   await addByName(organiser, "Jolene", { name: "Alex" });
 
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await room.goto("/");
   const gear = room.locator("#settings-toggle");
   for (let open = 1; open <= 2; open++) {

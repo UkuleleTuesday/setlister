@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-11-30",
+    "items": [
+      "Up next and Requests are one queue: new requests join the end, in the order they came in."
+    ]
+  },
+  {
     "date": "2026-11-29",
     "items": ["Setlister goes dark when your phone does, so it's easier on the eyes in a dim pub."]
   },

@@ -11,8 +11,11 @@ const PROJECT = firebaseConfig.projectId;
 export const ORGANISER_KEY = "0123456789abcdef0123456789abcdef";
 
 interface Fixtures {
-  /** A new device (own context, localStorage and client id), registered as an organiser unless `room`. */
-  phone: (options?: { room?: boolean }) => Promise<Page>;
+  /**
+   * A new device (own context, localStorage and client id), registered as an
+   * organiser unless `room`. `twoLists` keeps Up next and Requests apart (dev tools).
+   */
+  phone: (options?: { room?: boolean; twoLists?: boolean }) => Promise<Page>;
   parseRows: { current: ParseRows };
   /** Console errors a test expects (a stubbed server error logs one). */
   allowConsole: RegExp[];
@@ -140,7 +143,7 @@ export const test = base.extend<Fixtures>({
     const contexts: BrowserContext[] = [];
     const errors: string[] = [];
     await setOrganiserKey(ORGANISER_KEY);
-    await use(async ({ room = false } = {}) => {
+    await use(async ({ room = false, twoLists = false } = {}) => {
       const label = `phone ${contexts.length + 1}`;
       // browser.newContext() picks up the project's `use` (viewport, touch).
       const context = await browser.newContext();
@@ -160,6 +163,17 @@ export const test = base.extend<Fixtures>({
         errors.push(`${label}: ${msg.text()}${where ? ` (${where})` : ""}`);
       });
       context.on("weberror", (err) => errors.push(`${label}: ${err.error().message}`));
+      if (twoLists) {
+        // Runs in every frame; about:blank has no localStorage, only the app does.
+        await context.addInitScript(() => {
+          if (location.origin === "null") return;
+          const saved = JSON.parse(localStorage.getItem("setlister.devTools.v1") || "{}");
+          localStorage.setItem(
+            "setlister.devTools.v1",
+            JSON.stringify({ ...saved, twoLists: true }),
+          );
+        });
+      }
       const page = await context.newPage();
       if (!room) await registerOrganiser(page);
       return page;

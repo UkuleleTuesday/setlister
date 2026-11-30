@@ -19,7 +19,7 @@ export interface RowVote {
 
 class Lists {
   /** One queue (#277): Up next, then the unarranged requests. Same data, so devices can differ. */
-  queue = $derived(features.singleQueue || devTools.singleQueue);
+  queue = $derived(features.singleQueue && !devTools.twoLists);
   room = $derived(!organiserStatus.isOrganiser);
   roomOpen = $derived(this.room && session.link.open);
   // A View-only link promises the room can only watch. Closing the link

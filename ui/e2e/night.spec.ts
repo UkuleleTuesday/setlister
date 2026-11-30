@@ -9,7 +9,7 @@ test("opens on the session history", async ({ phone }) => {
 });
 
 test("runs a night: add, promote, play and bin, surviving a reload", async ({ phone }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   const id = await startSession(page);
 
   await addByName(page, "Jolene", { name: "Alex" });

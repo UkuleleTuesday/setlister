@@ -53,7 +53,7 @@ test("tonight leads, and a second night isn't offered while it's planned", async
 });
 
 test("the room's card says how the night is going and requests in one tap", async ({ phone }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   const id = await startSession(organiser);
   await setRequests(organiser, true);
   await addByName(organiser, "Jolene", { name: "Alex" });
@@ -66,7 +66,7 @@ test("the room's card says how the night is going and requests in one tap", asyn
     .tap();
   await expect.poll(() => storedRowCount(id)).toBe(2);
 
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await room.goto("/");
   await expect(room.locator(".home-intro")).toHaveText(
     "Ask for tunes and follow the night’s setlist.",

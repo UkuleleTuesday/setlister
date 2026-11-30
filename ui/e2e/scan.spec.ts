@@ -33,7 +33,7 @@ test("a scan adds confident rows and reviews the rest", async ({ phone, parseRow
       explanation: "Title only, no page to confirm it",
     },
   ];
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
 
   // The camera button opens the OS picker, so feed the hidden input directly.
@@ -78,7 +78,7 @@ const snap = (page: Page) =>
   });
 
 test("a scan with nothing to check just says what it added", async ({ phone, parseRows }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await addByName(page, "Jolene", { name: "Alex" });
   parseRows.current = [parsed("Jolene", "confirmed"), parsed("Let It Be", "confirmed")];
@@ -96,7 +96,7 @@ test("review: remove and restore, correct a song, check the photo", async ({
   phone,
   parseRows,
 }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   parseRows.current = [parsed("Lean on Me", "needs_review"), parsed("x", "unmatched", "Jolly")];
   await snap(page);
@@ -146,7 +146,7 @@ test("a scan still running when you switch nights lands in neither", async ({
 }) => {
   const other = "quiet-banjo";
   await seedSession(other);
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await page.goto(`/?session=${other}`);
   // Joined, or the join lands after the tap and reopens the night.
   await expect(
@@ -180,7 +180,7 @@ test("a scan still running when you switch nights lands in neither", async ({
 
 // Row.svelte has no removed state: the lists rely on this.
 test("a row removed in review never reaches the night", async ({ phone, parseRows }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   const id = await startSession(page);
   parseRows.current = [parsed("Lean on Me", "needs_review"), parsed("Jolene", "conflict")];
   await snap(page);
@@ -200,7 +200,7 @@ test("review offers runner-up songs only where the reader wasn't sure", async ({
   parseRows,
 }) => {
   test.skip(!features.reviewSuggestions, "features.reviewSuggestions is off");
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   const runnerUp = (title: string) => ({ entry: bySong(title), title_score: 60, page_delta: 0 });
   parseRows.current = [
@@ -236,7 +236,7 @@ test("a flagged copy of a listed song arrives removed, and cancel asks first", a
   phone,
   parseRows,
 }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await addByName(page, "Jolene", { name: "Alex" });
   parseRows.current = [parsed("Jolene", "needs_review"), parsed("Hallelujah", "conflict")];
@@ -306,7 +306,7 @@ test("a review survives a reload as it was left, and is gone once done", async (
   parseRows,
 }) => {
   parseRows.current = [parsed("Lean on Me", "needs_review"), parsed("x", "unmatched", "Jolly")];
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await snap(page);
   const rows = page.locator("#review-rows > li");
