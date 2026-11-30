@@ -5,6 +5,7 @@ import { adoptCatalogue, catalogue } from "./catalogue.svelte.js";
 import { downscaleImage } from "./downscale.js";
 import { duplicateLabel, findDuplicate, matchKey } from "./dupes.js";
 import { features } from "./features.js";
+import { lists, shownWhere } from "./lists.svelte.js";
 import { night } from "./night.svelte.js";
 import { notices } from "./notices.svelte.js";
 import { overlays } from "./overlays.svelte.js";
@@ -103,6 +104,8 @@ export function confirmRequest({ entry, name, comment }: RequestAnswer) {
   if (!entry || !addByName(entry, comment)) return;
   if (!organiserStatus.isOrganiser) {
     notices.requests.show(`Added “${entry.title}”. Next one in a minute.`);
+  } else if (lists.queue) {
+    notices.requests.show(`Added “${entry.title}” to the end of Up next.`);
   } else if (features.organiserAddsToUpNext) {
     notices.upNext.show(`Added “${entry.title}” to the end of Up next.`);
   } else {
@@ -115,7 +118,7 @@ export function confirmRequest({ entry, name, comment }: RequestAnswer) {
 function addByName(entry: CatalogueEntry, comment: string): boolean {
   const existing = findDuplicate(night.upNext, night.requests, matchKey(entry));
   if (existing) {
-    notices.requests.show(duplicateLabel(existing.where));
+    notices.requests.show(duplicateLabel(shownWhere(existing.where)));
     return false;
   }
   const uid = newUid();
@@ -138,7 +141,9 @@ function addByName(entry: CatalogueEntry, comment: string): boolean {
     played: false,
     binned: false,
   };
-  (!room && features.organiserAddsToUpNext ? night.upNext : night.requests).push(row);
+  // One queue's end is the end of requests, so every add keeps arrival order.
+  const toUpNext = !room && features.organiserAddsToUpNext && !lists.queue;
+  (toUpNext ? night.upNext : night.requests).push(row);
   const clientId = presence.getClientId();
   night.votes = seedAsker(night.votes, uid, clientId);
   persist();

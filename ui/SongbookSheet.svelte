@@ -8,6 +8,7 @@
   import Sheet from "./Sheet.svelte";
   import { indexTonight, matchKey } from "./dupes.js";
   import { catalogue } from "./catalogue.svelte.js";
+  import { shownWhere } from "./lists.svelte.js";
   import { night } from "./night.svelte.js";
   import { notices } from "./notices.svelte.js";
   import * as presence from "./presence.js";
@@ -44,7 +45,7 @@
       const count = voteCount(night.votes, existing.row.uid);
       const mine = hasVoted(night.votes, existing.row.uid, presence.getClientId());
       const state =
-        `, ${existing.where === "upnext" ? "in Up next" : "requested"}, ` +
+        `, ${shownWhere(existing.where) === "upnext" ? "in Up next" : "requested"}, ` +
         `${count} ${count === 1 ? "person wants" : "people want"} it` +
         (mine ? ", including you" : "");
       return { entry, existing, count, mine, state };
@@ -128,7 +129,7 @@
             {#if existing?.where === "played"}<span class="tonight-tag">
                 {tonightTagLabel("played")}
               </span>{:else if existing}<span class="tonight-tag" class:voted={mine}>
-                <Icon name="want" />{` ${count} · ${tonightTagLabel(existing.where)}`}
+                <Icon name="want" />{` ${count} · ${tonightTagLabel(shownWhere(existing.where))}`}
               </span>{/if}<span class="page-badge">p.{entry.page}</span>
           </span>
         </button>

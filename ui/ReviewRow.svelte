@@ -3,6 +3,7 @@
   import SongPicker from "./SongPicker.svelte";
   import { type Duplicate, duplicateLabel } from "./dupes.js";
   import { features } from "./features.js";
+  import { shownWhere } from "./lists.svelte.js";
   import { alternativesOf } from "./row-shape.js";
   import type { CatalogueStatus } from "./songbook.js";
   import type { CatalogueEntry, Row } from "./types.js";
@@ -94,7 +95,7 @@
       {/if}
       <!-- Scan-time duplicates arrive pre-removed; this line says why. -->
       {#if row.match && duplicate}
-        <div class="dup-note">{duplicateLabel(duplicate.where)}</div>
+        <div class="dup-note">{duplicateLabel(shownWhere(duplicate.where))}</div>
       {/if}
       {#if suggestions.length}
         <div class="chips">

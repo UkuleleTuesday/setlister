@@ -131,4 +131,13 @@ describe("reviewNote", () => {
       "Fix any misreads, drop what you don't want, then add them to Requests.",
     );
   });
+
+  it("names Up next with one queue", () => {
+    expect(reviewNote(2, 0, "Up next")).toBe(
+      "2 clear matches went straight to Up next. These need a look first.",
+    );
+    expect(discardNote(1, 2, "Up next")).toBe(
+      "1 tune still to check goes. The clear matches already in Up next stay.",
+    );
+  });
 });

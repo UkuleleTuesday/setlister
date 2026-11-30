@@ -2,7 +2,9 @@ import type { RowActions } from "./Row.svelte";
 import { catalogue } from "./catalogue.svelte.js";
 import { exportPayload, exportText, exportedRows } from "./export.js";
 import { setPlayed } from "./gig-state.js";
+import { lists } from "./lists.svelte.js";
 import { night, nightSnapshot } from "./night.svelte.js";
+import { arrange, steppedOrder, togglePlayedInQueue } from "./queue.js";
 import { movePlayed } from "./recap.js";
 import * as presence from "./presence.js";
 import { persist } from "./save.js";
@@ -32,6 +34,11 @@ function move(from: Row[], to: Row[], uid: string) {
 // Step past hidden (played, legacy binned) rows, or a row burrows invisibly through a
 // hidden cluster one keypress at a time.
 function moveBy(uid: string, delta: -1 | 1) {
+  if (lists.queue) {
+    const order = steppedOrder(night.upNext, night.requests, uid, delta);
+    if (order) commitOrder(order);
+    return;
+  }
   const list = night.upNext;
   const index = list.findIndex((e) => e.uid === uid);
   if (index === -1) return;
@@ -45,7 +52,11 @@ function moveBy(uid: string, delta: -1 | 1) {
 }
 
 export const rowActions: RowActions = {
-  togglePlayed: (uid) => withRow(uid, (row) => setPlayed(row, !row.played)),
+  togglePlayed: (uid) => {
+    if (!lists.queue) return withRow(uid, (row) => setPlayed(row, !row.played));
+    togglePlayedInQueue(night.upNext, night.requests, uid);
+    persist();
+  },
   bin: (uid) => (overlays.bin = uid),
   movePlayed: (uid, delta) => {
     if (movePlayed(night.upNext, uid, delta)) persist();
@@ -83,6 +94,11 @@ export function binRow(uid: string) {
 // `uids` holds the visible rows only: indexOf's -1 and the stable sort park
 // played (and legacy binned) rows at the front, in order. Relied on: played songs belong on top.
 export function commitOrder(uids: string[]) {
+  if (lists.queue) {
+    arrange(night.upNext, night.requests, uids);
+    persist();
+    return;
+  }
   night.upNext.sort((a, b) => uids.indexOf(a.uid) - uids.indexOf(b.uid));
   persist();
 }

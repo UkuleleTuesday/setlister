@@ -7,14 +7,19 @@ const KEY = "setlister.devTools.v1";
 interface Saved {
   unlocked: boolean;
   forceSupportNote: boolean;
+  singleQueue: boolean;
 }
 
 function read(): Saved {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || "{}") as Partial<Saved>;
-    return { unlocked: saved.unlocked === true, forceSupportNote: saved.forceSupportNote === true };
+    return {
+      unlocked: saved.unlocked === true,
+      forceSupportNote: saved.forceSupportNote === true,
+      singleQueue: saved.singleQueue === true,
+    };
   } catch {
-    return { unlocked: false, forceSupportNote: false };
+    return { unlocked: false, forceSupportNote: false, singleQueue: false };
   }
 }
 
@@ -22,6 +27,7 @@ class DevTools {
   #saved = read();
   unlocked = $state(this.#saved.unlocked);
   forceSupportNote = $state(this.#saved.forceSupportNote);
+  singleQueue = $state(this.#saved.singleQueue);
   #opens: number[] = [];
 
   /** Call on each open of Settings. */
@@ -38,10 +44,16 @@ class DevTools {
     this.#save();
   }
 
+  setSingleQueue(on: boolean) {
+    this.singleQueue = on;
+    this.#save();
+  }
+
   /** Hides the tools and switches off everything they changed. */
   lock() {
     this.unlocked = false;
     this.forceSupportNote = false;
+    this.singleQueue = false;
     this.#opens = [];
     this.#save();
   }
@@ -50,7 +62,11 @@ class DevTools {
     try {
       localStorage.setItem(
         KEY,
-        JSON.stringify({ unlocked: this.unlocked, forceSupportNote: this.forceSupportNote }),
+        JSON.stringify({
+          unlocked: this.unlocked,
+          forceSupportNote: this.forceSupportNote,
+          singleQueue: this.singleQueue,
+        }),
       );
     } catch {
       /* storage blocked: the tools last until reload */

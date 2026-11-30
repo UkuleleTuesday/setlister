@@ -73,23 +73,34 @@ export function scanResultMessage(added: number, skipped: number): string {
   return "Couldn't read any songs off that photo. Try a closer, straighter shot.";
 }
 
+/** Where scanned tunes land: Requests, or Up next with one queue. */
+export type ScanList = "Requests" | "Up next";
+
 /** What a discarded review loses, and what it keeps. */
-export function discardNote(toCheck: number, autoAdded: number): string {
+export function discardNote(
+  toCheck: number,
+  autoAdded: number,
+  list: ScanList = "Requests",
+): string {
   const lost = `${toCheck} ${toCheck === 1 ? "tune" : "tunes"} still to check ${toCheck === 1 ? "goes" : "go"}.`;
-  return autoAdded ? `${lost} The clear matches already in Requests stay.` : lost;
+  return autoAdded ? `${lost} The clear matches already in ${list} stay.` : lost;
 }
 
 /** Says what skipped review, so "the sheet shows 3, the board had 12" reads as intended. */
-export function reviewNote(autoAdded: number, autoSkipped: number): string {
+export function reviewNote(
+  autoAdded: number,
+  autoSkipped: number,
+  list: ScanList = "Requests",
+): string {
   if (autoAdded) {
     const dupes = autoSkipped ? ` (${autoSkipped} already listed)` : "";
     return (
       `${autoAdded} clear ${autoAdded === 1 ? "match" : "matches"} went straight to ` +
-      `Requests${dupes}. These need a look first.`
+      `${list}${dupes}. These need a look first.`
     );
   }
   if (autoSkipped) {
     return `${autoSkipped} from the board ${autoSkipped === 1 ? "was" : "were"} already listed. These need a look first.`;
   }
-  return "Fix any misreads, drop what you don't want, then add them to Requests.";
+  return `Fix any misreads, drop what you don't want, then add them to ${list}.`;
 }

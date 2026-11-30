@@ -338,7 +338,9 @@
         <div class="room-top">
           <h2 class="room-purpose">Pick a tune for tonight</h2>
           <p class="room-purpose-sub">
-            Choose one from the Ukulele Tuesday songbook and add it to tonight's requests.
+            Choose one from the Ukulele Tuesday songbook and add it to {lists.queue
+              ? "the end of Up next"
+              : "tonight's requests"}.
           </p>
           <div id="room-add" class="room-add">
             <button
