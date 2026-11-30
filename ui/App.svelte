@@ -342,15 +342,6 @@
               ? "the end of Up next"
               : "tonight's requests"}.
           </p>
-          <div id="room-add" class="room-add">
-            <button
-              type="button"
-              class="songbook-trigger btn btn-primary btn-lg"
-              onclick={() => (overlays.songbook = true)}
-            >
-              <Icon name="add" /><span class="btn-label">Request a tune</span>
-            </button>
-          </div>
           <div class="room-rules">
             <span id="room-window" class="window-pill">{roomWindowText(session.link.status)}</span>
             <span>One request a minute</span>
