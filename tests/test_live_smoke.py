@@ -48,6 +48,12 @@ def test_whiteboard_sample(case):
         f"got {len(response.rows)}"
     )
 
+    if "max_rows" in case:
+        assert len(response.rows) <= case["max_rows"], (
+            f"{case['image']}: expected <= {case['max_rows']} rows, got "
+            f"{[r.raw_title for r in response.rows]}"
+        )
+
     for expected in case.get("expect_titles", []):
         needle = expected["needle"]
         row = _row_matching(response, needle)

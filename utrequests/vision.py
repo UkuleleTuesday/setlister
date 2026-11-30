@@ -9,9 +9,11 @@ from functools import lru_cache
 import google.auth.exceptions
 from google import genai
 from google.genai import types
+from rapidfuzz import fuzz
 
 from .config import get_settings
-from .models import Catalogue, WhiteboardExtraction
+from .matcher import normalize
+from .models import BoardRow, Catalogue, WhiteboardExtraction
 
 PROMPT_TEMPLATE = """\
 This photo shows a whiteboard where people write song requests, one per row: \
@@ -29,7 +31,8 @@ clearly corresponds to one of its entries, copy that entry's exact \
 the list.
 
 Never merge two rows into one, and never skip a row. Ignore the column \
-headers (e.g. "Song Title" / "Pg.").
+headers (e.g. "Song Title" / "Pg."), even when smudged or half wiped: \
+they are not requests.
 
 SONGBOOK (page | Title - Artist):
 {catalogue_lines}
@@ -48,8 +51,34 @@ NO!!!)") go in notes, not in the title.
 - catalogue_guess: always null.
 
 Never merge two rows into one, and never skip a row. Ignore the column \
-headers (e.g. "Song Title" / "Pg.").
+headers (e.g. "Song Title" / "Pg."), even when smudged or half wiped: \
+they are not requests.
 """
+
+
+HEADER_WORDS = frozenset(
+    {"song", "songs", "title", "titles", "songtitle", "name", "tune", "tunes"}
+    | {"artist", "page", "pages", "pg", "no", "number", "request", "requests"}
+)
+# Smudged headers come back misread ("Song ritle"); real titles rarely consist
+# only of these words, and a catalogue match overrides anyway.
+HEADER_WORD_MIN_RATIO = 75.0
+
+
+def _is_header_word(word: str) -> bool:
+    if len(word) <= 3:
+        return word in HEADER_WORDS
+    return any(fuzz.ratio(word, h) >= HEADER_WORD_MIN_RATIO for h in HEADER_WORDS)
+
+
+def is_column_header(row: BoardRow, catalogue: Catalogue) -> bool:
+    if row.raw_page is not None or row.catalogue_guess:
+        return False
+    words = normalize(row.raw_title).split()
+    if not words or not all(_is_header_word(w) for w in words):
+        return False
+    titles = {normalize(e.title) for e in catalogue.entries}
+    return " ".join(words) not in titles
 
 
 class VisionConfigError(RuntimeError):
@@ -125,4 +154,8 @@ def extract_rows(
     for row in extraction.rows:
         if row.catalogue_guess and row.catalogue_guess not in valid_displays:
             row.catalogue_guess = None
+    # The model sometimes returns the header despite the prompt. Headers only
+    # sit above the requests, so stop at the first real row.
+    while extraction.rows and is_column_header(extraction.rows[0], catalogue):
+        extraction.rows.pop(0)
     return extraction

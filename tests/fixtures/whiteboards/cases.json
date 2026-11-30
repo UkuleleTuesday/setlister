@@ -64,5 +64,11 @@
       { "needle": "9 to 5", "match_contains": "9 to 5" },
       { "needle": "holding out", "match_contains": "holding out for a hero" }
     ]
+  },
+  {
+    "image": "whiteboard_sample_8.jpg",
+    "note": "Empty board: only a smudged 'Song title' header, which must not come back as a request.",
+    "min_rows": 0,
+    "max_rows": 0
   }
 ]

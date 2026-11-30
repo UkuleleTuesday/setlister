@@ -4,7 +4,14 @@ from types import SimpleNamespace
 import pytest
 
 from utrequests import vision
-from utrequests.vision import VisionConfigError, VisionError, build_prompt, extract_rows
+from utrequests.models import BoardRow
+from utrequests.vision import (
+    VisionConfigError,
+    VisionError,
+    build_prompt,
+    extract_rows,
+    is_column_header,
+)
 
 from .conftest import load_fixture
 
@@ -117,3 +124,49 @@ def test_missing_credentials_raises_config_error(sample_catalogue, monkeypatch):
     monkeypatch.setattr(vision.genai, "Client", boom)
     with pytest.raises(VisionConfigError, match="application-default"):
         extract_rows(b"img", "image/jpeg", sample_catalogue)
+
+
+def _extract(catalogue, rows):
+    client = FakeClient(json.dumps({"rows": rows}))
+    return extract_rows(b"img", "image/jpeg", catalogue, client=client)
+
+
+@pytest.mark.parametrize(
+    "header", ["Song title", "Song ritle", "SONG TITLE / Pg.", "Songs", "Title"]
+)
+def test_extract_rows_drops_leading_column_headers(sample_catalogue, header):
+    extraction = _extract(
+        sample_catalogue,
+        [
+            {"raw_title": header},
+            {"raw_title": "Pg."},
+            {"raw_title": "Vampire", "raw_page": 112},
+        ],
+    )
+    assert [r.raw_title for r in extraction.rows] == ["Vampire"]
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"raw_title": "Song 2"},
+        {"raw_title": "Song title", "raw_page": 12},
+        {"raw_title": "Song title", "catalogue_guess": "Dreams - The Cranberries"},
+    ],
+    ids=["has a non-header word", "has a page", "has a catalogue guess"],
+)
+def test_extract_rows_keeps_rows_that_are_not_headers(sample_catalogue, row):
+    assert len(_extract(sample_catalogue, [row]).rows) == 1
+
+
+def test_extract_rows_keeps_header_words_below_the_first_request(sample_catalogue):
+    extraction = _extract(
+        sample_catalogue, [{"raw_title": "Vampire"}, {"raw_title": "Songs"}]
+    )
+    assert len(extraction.rows) == 2
+
+
+def test_header_matching_a_catalogue_title_is_kept(sample_catalogue):
+    entry = sample_catalogue.entries[0].model_copy(update={"title": "Title"})
+    catalogue = sample_catalogue.model_copy(update={"entries": [entry]})
+    assert not is_column_header(BoardRow(raw_title="Title"), catalogue)
