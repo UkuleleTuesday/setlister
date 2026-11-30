@@ -1,5 +1,4 @@
-// A session's book must only change when someone picks one: a catalogue fetch
-// for a book the session has moved off must never write it back.
+// A session's book changes only when someone picks one, never on a catalogue load.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sync = vi.hoisted(() => ({
@@ -79,6 +78,16 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it("loading a catalogue never writes the night's book or pushes", async () => {
+  night.edition = { id: "current", title: "Picked", description: "" };
+  loadCatalogue("current");
+  answer("current");
+  await settle();
+
+  expect(night.edition.title).toBe("Picked");
+  expect(sync.notifyLocalChange).not.toHaveBeenCalled();
+});
+
 describe("a book fetch the session has moved off", () => {
   it("is dropped when it lands", async () => {
     remoteBook("xmas");
@@ -89,7 +98,7 @@ describe("a book fetch the session has moved off", () => {
 
     expect(night.edition?.id).toBe("current");
     expect(catalogue.entries[0].id).toBe("current-song");
-    expect(pushedEdition() ?? "current").toBe("current");
+    expect(sync.notifyLocalChange).not.toHaveBeenCalled();
   });
 
   it("isn't retried by the staleness check after it failed", async () => {

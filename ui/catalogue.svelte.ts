@@ -24,15 +24,15 @@ class Catalogue {
 export const catalogue = new Catalogue();
 
 // The edition of the entries in memory. night.edition names the session's book
-// as soon as its doc arrives, before those entries load.
+// as soon as its doc arrives, before those entries load. Loading a catalogue
+// never sets night.edition: only a pick or the session doc does, so no load,
+// however late, can change the shared book.
 let loadedEditionId: string | null = null;
 
 function restoreCached(editionId: string): boolean {
   const entry = getCachedCatalogue(readCatalogueStore(), editionId);
   if (!entry) return false;
   catalogue.entries = entry.catalogue;
-  // Keep a same-id edition from the session doc: its title can be fresher.
-  if (!night.edition || night.edition.id !== editionId) night.edition = entry.edition;
   catalogue.generatedAt = entry.generatedAt || "";
   loadedEditionId = editionId;
   catalogue.status = "ready";
@@ -110,22 +110,18 @@ export async function loadCatalogue(edition: string) {
     if (!res.ok) return failed();
     const data: CatalogueResponse = await res.json();
     if (seq !== loadSeq) return;
-    if (!adoptCatalogue(data, edition)) return;
-    loadedEditionId = data.edition?.id || edition;
-    // The edition is session state: push now so a book switch reaches peers
-    // without waiting for the next list edit. No-op when nothing changed.
-    persist();
+    adoptCatalogue(data, edition);
   } catch {
     if (seq === loadSeq) failed();
   }
 }
 
-/** `requested`: the book asked for. False, and ignored, if the night has moved off it. */
-export function adoptCatalogue(data: CatalogueResponse, requested: string): boolean {
-  // A slow fetch or a scan sent before a book switch would otherwise put the
-  // old book back in night.edition, and the next push into the shared doc.
-  if (requested !== catalogue.editionId) return false;
-  night.edition = data.edition;
+/** `requested`: the book asked for. Ignored if the night has moved off it. */
+export function adoptCatalogue(data: CatalogueResponse, requested: string) {
+  // A slow fetch or a scan sent before a book switch would show, and page
+  // adds from, the wrong book.
+  if (requested !== catalogue.editionId) return;
+  loadedEditionId = requested;
   catalogue.entries = data.catalogue;
   catalogue.generatedAt = data.catalogue_generated_at || "";
   catalogue.status = "ready";
@@ -136,7 +132,6 @@ export function adoptCatalogue(data: CatalogueResponse, requested: string): bool
       generatedAt: catalogue.generatedAt,
     });
   }
-  return true;
 }
 
 // The weekly regen shifts every page after a rotated song, and a phone tab

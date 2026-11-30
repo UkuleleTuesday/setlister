@@ -107,7 +107,7 @@ export async function openSession(id: string, { songbook = false } = {}) {
 
 export async function startSession({ createdAt, listed, editionId, blurb }: NewSessionChoice) {
   // Never null: every session names its book. If the listing never loaded,
-  // the bare id will do (loadCatalogue enriches it).
+  // the bare id will do: editionLabel() spells it out.
   const chosenEdition = editionFor(editionId);
   let id: string;
   try {
