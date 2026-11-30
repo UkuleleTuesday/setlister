@@ -50,10 +50,14 @@
   >
     Thumbs up the ones you want to hear.
   </p>
-  <!-- Pinned to the bottom of the screen (style.css), so a shouted request
-       goes in from anywhere in the lists. -->
-  <div id="manual-add" class={["manual-add", lists.addLocked && "locked"]}>
-    {#if lists.addLocked}
+  <!-- Pinned to the bottom of the screen (style.css), so a request goes in
+       from anywhere in the lists. -->
+  <div id="manual-add" class={["manual-add", lists.addLocked && "locked", lists.room && "solo"]}>
+    {#if lists.room}
+      <button type="button" class="songbook-trigger btn btn-primary btn-lg" onclick={onAddTune}>
+        <Icon name="add" /><span class="btn-label">Request a tune</span>
+      </button>
+    {:else if lists.addLocked}
       <p id="add-locked-note" class="add-locked-note">{lists.addLockedNote}</p>
       <button id="add-locked-schedule" class="btn btn-soft" type="button" onclick={onRequestLink}>
         Schedule<Icon name="forward" />

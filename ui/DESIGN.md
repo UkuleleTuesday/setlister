@@ -113,9 +113,10 @@ Every view is `.app-header`, then `main`, in one `--page-max` column.
    people. A count of one is only you, so it hides.
 6. **Notches.** Edge padding is `max(<token>, env(safe-area-inset-*))`. The
    insets read 0 until `index.html` sets `viewport-fit=cover`.
-7. **Add bar.** On a live night, organisers' Add a tune and Snap the board
-   pin to the bottom edge (`.manual-add`, `--z-bar`). The session pads its
-   bottom so the last row clears it.
+7. **Add bar.** On a live night, organisers' Add a tune and Snap the board,
+   or the room's Request a tune, pin to the bottom edge (`.manual-add`,
+   `--z-bar`). The room's bar hides while requests are shut. The session pads
+   its bottom so the last row clears it.
 
 ### Asides
 

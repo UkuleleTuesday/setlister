@@ -1424,8 +1424,8 @@ h2#past-heading {
   background: var(--bg);
   border-top: 1px solid var(--divider);
 }
-/* Room for the bar under the last row. */
-#session-view:not(.room):not(.recap) {
+/* Room for the bar under the last row, or the room's coffee note. */
+#session-view:not(.recap) {
   padding-bottom: 6rem;
 }
 /* Two side by side at 320px: a size down, or "Snap the board" wraps. */
@@ -1433,8 +1433,13 @@ h2#past-heading {
   padding-inline: var(--space-3);
   font-size: var(--text-base);
 }
-#session-view.room .manual-add {
-  display: none;
+/* The room's one action: full size, as nothing shares the row. */
+.manual-add.solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.manual-add.solo .btn-lg {
+  padding-inline: var(--space-4);
+  font-size: var(--text-lg);
 }
 /* Off schedule: why adding is shut, and the way to the schedule. */
 .manual-add.locked {
@@ -1565,9 +1570,6 @@ body.room-mode .settings-toggle {
   display: block;
   margin: var(--space-2) 0 var(--space-2);
 }
-.room-add {
-  margin: 0 0 var(--space-3);
-}
 .room-rules {
   display: flex;
   flex-wrap: wrap;
@@ -1609,6 +1611,7 @@ body.room-mode .settings-toggle {
   display: none;
 }
 #session-view.room.requests-closed .room-top,
+#session-view.room.requests-closed .manual-add,
 #session-view.room.requests-closed #add-feedback {
   display: none;
 }
@@ -1621,6 +1624,7 @@ body.room-mode .settings-toggle {
   display: none;
 }
 #session-view.room.requests-opening-soon .room-top,
+#session-view.room.requests-opening-soon .manual-add,
 #session-view.room.requests-opening-soon #add-feedback {
   display: none;
 }

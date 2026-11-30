@@ -137,6 +137,29 @@ test("days before the night, the room hears when requests open, not that they're
   await expect(note).toHaveText(/^Requests open tomorrow at .+\.$/);
 });
 
+test("the room's Request a tune is pinned to the bottom, and goes when requests shut", async ({
+  phone,
+}) => {
+  const organiser = await phone();
+  const id = await openForRequests(organiser);
+  await addByName(organiser, "Jolene", { name: "Alex" });
+
+  const room = await phone({ room: true });
+  await room.setViewportSize({ width: 320, height: 640 });
+  await joinRoom(room, id);
+  const bar = room.locator("#manual-add");
+  await expect(bar.getByRole("button", { name: "Request a tune" })).toBeVisible();
+  await expect(room.locator(".songbook-trigger")).toHaveCount(1);
+  await expect(bar.locator("#camera-button")).toHaveCount(0);
+  const box = (await bar.boundingBox())!;
+  expect(box.y + box.height).toBeCloseTo(640, 0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+
+  await setRequests(organiser, false);
+  await expect(room.locator("#requests-closed-note")).toBeVisible();
+  await expect(bar).toBeHidden();
+});
+
 test("the coffee note waits until the room has asked for a tune, and Not now holds", async ({
   phone,
 }) => {
@@ -156,6 +179,12 @@ test("the coffee note waits until the room has asked for a tune, and Not now hol
     "href",
     "https://buymeacoffee.com/ukuleletuesday",
   );
+
+  // Last on the page, clear of the pinned bar.
+  await room.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const noteBox = (await note.boundingBox())!;
+  const barBox = (await room.locator("#manual-add").boundingBox())!;
+  expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(barBox.y);
 
   await note.getByRole("button", { name: "Not now" }).tap();
   await expect(note).toHaveCount(0);
