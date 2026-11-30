@@ -9,6 +9,7 @@
   import { lists, rowVote } from "./lists.svelte.js";
   import { night } from "./night.svelte.js";
   import { notices } from "./notices.svelte.js";
+  import { queueRows } from "./queue.js";
   import { playedOrder } from "./recap.js";
   import { session } from "./session.svelte.js";
 
@@ -25,7 +26,9 @@
     onDownload: () => void;
   } = $props();
 
-  const visible = $derived(workingUpNext(night.upNext));
+  const visible = $derived(
+    lists.queue ? queueRows(night.upNext, night.requests) : workingUpNext(night.upNext),
+  );
   const played = $derived(playedOrder(night.upNext));
   let dragOrder: string[] | null = $state(null);
   let dragUid: string | null = $state(null);
@@ -136,7 +139,9 @@
   </div>
   <!-- Organisers know the drill; the room gets a line on what this is. -->
   <p id="upnext-hint" class="list-hint" hidden={visible.length === 0 || !lists.room}>
-    Coming up, in order.
+    Coming up, in order.{lists.queue && lists.roomOpen
+      ? " Thumbs up the ones you want to hear."
+      : ""}
   </p>
   <p
     id="upnext-feedback"
@@ -152,7 +157,7 @@
     {#each shown as row (row.uid)}
       <RowCard
         {row}
-        context={lists.room ? "room-upnext" : "upnext"}
+        context={lists.room ? "room-upnext" : lists.queue ? "queue" : "upnext"}
         {actions}
         vote={rowVote(row)}
         isNext={row.uid === nextUid}
@@ -172,6 +177,10 @@
     numbered={session.past}
   />
   <p id="upnext-empty" class="note" hidden={visible.length > 0}>
-    {lists.room ? "Nothing queued yet" : "Nothing queued yet. Promote a request from below."}
+    {lists.room
+      ? "Nothing queued yet"
+      : lists.queue
+        ? "Nothing queued yet. Add a tune or snap the board."
+        : "Nothing queued yet. Promote a request from below."}
   </p>
 </section>

@@ -13,4 +13,6 @@ export const features = {
   organiserAddSchedule: true,
   /** An organiser's Add a tune lands at the bottom of Up next, not in Requests. Scans still go to Requests. */
   organiserAddsToUpNext: false,
+  /** One karaoke-style queue: Up next, then unarranged requests, in arrival order (#277). Also a dev-tools switch. */
+  singleQueue: false,
 };

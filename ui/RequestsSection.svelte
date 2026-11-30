@@ -36,20 +36,24 @@
   );
 </script>
 
+<!-- One queue shows these rows at the end of Up next; the add bar and notes
+     stay here. -->
 <section id="requests">
-  <h2 class="eyebrow">
-    Requests <span id="requests-count" class="count" hidden={visible.length === 0}>
-      · {visible.length}
-    </span>
-  </h2>
-  <!-- A closed room can't vote, so no hint about thumbs. -->
-  <p
-    id="requests-hint"
-    class="list-hint"
-    hidden={visible.length === 0 || !lists.room || !lists.roomOpen}
-  >
-    Thumbs up the ones you want to hear.
-  </p>
+  {#if !lists.queue}
+    <h2 class="eyebrow">
+      Requests <span id="requests-count" class="count" hidden={visible.length === 0}>
+        · {visible.length}
+      </span>
+    </h2>
+    <!-- A closed room can't vote, so no hint about thumbs. -->
+    <p
+      id="requests-hint"
+      class="list-hint"
+      hidden={visible.length === 0 || !lists.room || !lists.roomOpen}
+    >
+      Thumbs up the ones you want to hear.
+    </p>
+  {/if}
   <!-- Pinned to the bottom of the screen (style.css), so a request goes in
        from anywhere in the lists. -->
   <div id="manual-add" class={["manual-add", lists.addLocked && "locked", lists.room && "solo"]}>
@@ -97,10 +101,12 @@
       {notices.requests.text}
     </span>
   </p>
-  <ul id="requests-rows">
-    {#each sorted as row (row.uid)}
-      <RowCard {row} context={lists.room ? "room" : "requests"} {actions} vote={rowVote(row)} />
-    {/each}
-  </ul>
-  <p id="requests-empty" class="note" hidden={visible.length > 0}>{emptyText}</p>
+  {#if !lists.queue}
+    <ul id="requests-rows">
+      {#each sorted as row (row.uid)}
+        <RowCard {row} context={lists.room ? "room" : "requests"} {actions} vote={rowVote(row)} />
+      {/each}
+    </ul>
+    <p id="requests-empty" class="note" hidden={visible.length > 0}>{emptyText}</p>
+  {/if}
 </section>

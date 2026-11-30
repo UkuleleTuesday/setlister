@@ -162,6 +162,23 @@
           onchange={(event) => devTools.setForceSupportNote(event.currentTarget.checked)}
         />
       </label>
+      <label class="setting-row">
+        <span class="setting-text">
+          One queue
+          <span class="setting-help" id="single-queue-help">
+            Up next and Requests as one list, on this device. Trial for the organisers.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          class="switch"
+          id="single-queue-switch"
+          aria-describedby="single-queue-help"
+          checked={devTools.singleQueue}
+          onchange={(event) => devTools.setSingleQueue(event.currentTarget.checked)}
+        />
+      </label>
       <button id="dev-tools-hide" class="link-button" type="button" onclick={() => devTools.lock()}>
         Hide developer tools
       </button>
