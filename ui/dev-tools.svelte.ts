@@ -7,7 +7,7 @@ const KEY = "setlister.devTools.v1";
 interface Saved {
   unlocked: boolean;
   forceSupportNote: boolean;
-  singleQueue: boolean;
+  twoLists: boolean;
 }
 
 function read(): Saved {
@@ -16,10 +16,10 @@ function read(): Saved {
     return {
       unlocked: saved.unlocked === true,
       forceSupportNote: saved.forceSupportNote === true,
-      singleQueue: saved.singleQueue === true,
+      twoLists: saved.twoLists === true,
     };
   } catch {
-    return { unlocked: false, forceSupportNote: false, singleQueue: false };
+    return { unlocked: false, forceSupportNote: false, twoLists: false };
   }
 }
 
@@ -27,7 +27,7 @@ class DevTools {
   #saved = read();
   unlocked = $state(this.#saved.unlocked);
   forceSupportNote = $state(this.#saved.forceSupportNote);
-  singleQueue = $state(this.#saved.singleQueue);
+  twoLists = $state(this.#saved.twoLists);
   #opens: number[] = [];
 
   /** Call on each open of Settings. */
@@ -44,8 +44,8 @@ class DevTools {
     this.#save();
   }
 
-  setSingleQueue(on: boolean) {
-    this.singleQueue = on;
+  setTwoLists(on: boolean) {
+    this.twoLists = on;
     this.#save();
   }
 
@@ -53,7 +53,7 @@ class DevTools {
   lock() {
     this.unlocked = false;
     this.forceSupportNote = false;
-    this.singleQueue = false;
+    this.twoLists = false;
     this.#opens = [];
     this.#save();
   }
@@ -65,7 +65,7 @@ class DevTools {
         JSON.stringify({
           unlocked: this.unlocked,
           forceSupportNote: this.forceSupportNote,
-          singleQueue: this.singleQueue,
+          twoLists: this.twoLists,
         }),
       );
     } catch {

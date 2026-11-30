@@ -171,7 +171,7 @@ test("organisers add on the request schedule: a night ahead is shut until the li
   phone,
 }) => {
   test.skip(!features.organiserAddSchedule, "features.organiserAddSchedule is off");
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   await organiser.setViewportSize({ width: 320, height: 640 });
   await organiser.goto("/");
   await expect(organiser.locator("#session-list-status")).toBeHidden();
@@ -204,7 +204,7 @@ test("organisers add on the request schedule: a night ahead is shut until the li
 });
 
 test("View only shuts the room's way in, not the organisers'", async ({ phone }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   await startSession(organiser);
   await setRequests(organiser, false);
   await expect(organiser.locator("#add-locked-note")).toHaveCount(0);

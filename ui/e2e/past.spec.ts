@@ -26,7 +26,7 @@ const upNextRow = (page: Page, title: string) =>
   page.locator("#upnext-rows > li").filter({ hasText: title });
 
 test("a past night opens as a recap, and Edit backfills and fixes the order", async ({ phone }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   const id = await startPastNight(page);
 
   // Read-only by default: no adding, no running-order tools.
@@ -91,7 +91,7 @@ test("a past night opens as a recap, and Edit backfills and fixes the order", as
   await expect.poll(() => storedRowCount(id)).toBe(4);
 
   // The room sees the same story, with no way to edit it.
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await room.goto(`/?session=${id}`);
   await expect(room.locator("#recap")).toBeVisible();
   await expect(room.locator("#night-note")).toContainText("Christmas night at the Wild Duck.");

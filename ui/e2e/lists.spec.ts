@@ -40,7 +40,7 @@ async function threeQueued(page: Page) {
 test("swipes: right promotes and plays, left bins and demotes, a short drag does nothing", async ({
   phone,
 }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await addByName(page, "Jolene", { name: "Alex" });
   await addByName(page, "Hallelujah");
@@ -71,7 +71,7 @@ test("swipes: right promotes and plays, left bins and demotes, a short drag does
 test("the running order: Next tag, drag and keyboard reorder, kept on reload", async ({
   phone,
 }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await threeQueued(page);
   expect(await upNextTitles(page)).toEqual(["Jolene", "Hallelujah", "Let It Be"]);
   await expect(page.locator("#upnext-rows > li").first()).toHaveClass(/next-up/);
@@ -107,7 +107,7 @@ test("the running order: Next tag, drag and keyboard reorder, kept on reload", a
 });
 
 test("votes toggle, and the pool sorts by them", async ({ phone }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await addByName(page, "Jolene", { name: "Alex" });
   await addByName(page, "Hallelujah");
@@ -126,7 +126,7 @@ test("votes toggle, and the pool sorts by them", async ({ phone }) => {
 });
 
 test("the played group rescues its rows", async ({ phone }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await threeQueued(page);
   await upNextRow(page, "Jolene").getByRole("button", { name: "Mark played" }).tap();
   await expect(page.locator("#played-group")).toContainText("1 played");
@@ -199,7 +199,7 @@ test("export keeps crossed-out rows", async ({ phone, parseRows }) => {
       explanation: "Title and page agree",
     },
   ];
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await page.locator("#photo-input").setInputFiles({
     name: "board.png",
@@ -217,7 +217,7 @@ test("export keeps crossed-out rows", async ({ phone, parseRows }) => {
 });
 
 test("on a narrow phone, a row's buttons drop under its title", async ({ phone }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await threeQueued(page);
   const row = upNextRow(page, "Jolene");
   const titleBottom = async () => {

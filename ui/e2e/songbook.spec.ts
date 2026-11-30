@@ -39,7 +39,7 @@ test("search narrows the book, by title or page, says when nothing matches, and 
 });
 
 test("tonight's tags: requested tunes show their thumbs, played ones refuse", async ({ phone }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await addByName(page, "Jolene", { name: "Alex" });
   await addByName(page, "Hallelujah");
@@ -71,12 +71,12 @@ test("tonight's tags: requested tunes show their thumbs, played ones refuse", as
 });
 
 test("the room waits a minute between requests, but can still back a tune", async ({ phone }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   const id = await startSession(organiser);
   await setRequests(organiser, true);
   await addByName(organiser, "Jolene", { name: "Alex" });
 
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await room.goto(`/?session=${id}`);
   await expect(room.locator("#requests-rows").getByRole("listitem")).toHaveCount(1);
   await addByName(room, "Let It Be", { name: "Sam" });
@@ -100,11 +100,11 @@ test("the room waits a minute between requests, but can still back a tune", asyn
 test("the confirm sheet needs a name, keeps what's typed, renames, and cancels cleanly", async ({
   phone,
 }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   const id = await startSession(organiser);
   await setRequests(organiser, true);
 
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await room.goto(`/?session=${id}`);
   await openSongbook(room);
   await songButton(room, "Jolene").tap();
