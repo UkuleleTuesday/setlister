@@ -1,3 +1,5 @@
+import { devTools } from "./dev-tools.svelte.js";
+import type { DuplicateWhere } from "./dupes.js";
 import { exportedRows } from "./export.js";
 import { features } from "./features.js";
 import { night } from "./night.svelte.js";
@@ -16,6 +18,8 @@ export interface RowVote {
 }
 
 class Lists {
+  /** One queue (#277): Up next, then the unarranged requests. Same data, so devices can differ. */
+  queue = $derived(features.singleQueue || devTools.singleQueue);
   room = $derived(!organiserStatus.isOrganiser);
   roomOpen = $derived(this.room && session.link.open);
   // A View-only link promises the room can only watch. Closing the link
@@ -39,6 +43,11 @@ class Lists {
 }
 
 export const lists = new Lists();
+
+/** In one queue, the unarranged requests are just the end of Up next. */
+export function shownWhere(where: DuplicateWhere): DuplicateWhere {
+  return lists.queue && where === "requests" ? "upnext" : where;
+}
 
 export function rowVote(row: Row): RowVote | null {
   if (!lists.votingEnabled) return null;

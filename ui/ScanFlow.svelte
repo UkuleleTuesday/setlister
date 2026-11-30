@@ -7,6 +7,7 @@
   import Sheet from "./Sheet.svelte";
   import { findDuplicate, rowKey } from "./dupes.js";
   import { catalogue } from "./catalogue.svelte.js";
+  import { lists } from "./lists.svelte.js";
   import { night } from "./night.svelte.js";
   import {
     clearPendingReview,
@@ -14,7 +15,7 @@
     savePendingReview,
     storablePhoto,
   } from "./pending-review.js";
-  import { discardNote, reviewNote, scanResultMessage } from "./scan.js";
+  import { type ScanList, discardNote, reviewNote, scanResultMessage } from "./scan.js";
   import { session } from "./session.svelte.js";
   import type { CatalogueEntry, Row } from "./types.js";
 
@@ -47,6 +48,8 @@
     /** A scan is running or under review: a second photo would drop it (#197). */
     busy?: boolean;
   } = $props();
+
+  const scanList: ScanList = $derived(lists.queue ? "Up next" : "Requests");
 
   // Generous: a cold Cloud Function plus a thinking model takes tens of seconds.
   const SCAN_TIMEOUT_MS = 90_000;
@@ -296,7 +299,9 @@
 <section id="review" hidden={phase.kind !== "reviewing"} bind:this={reviewSection}>
   <h2 class="eyebrow">Review scan</h2>
   <p id="review-note" class="note">
-    {phase.kind === "reviewing" ? reviewNote(phase.autoAdded, phase.autoSkipped) : reviewNote(0, 0)}
+    {phase.kind === "reviewing"
+      ? reviewNote(phase.autoAdded, phase.autoSkipped, scanList)
+      : reviewNote(0, 0, scanList)}
   </p>
   <ul id="review-rows">
     {#each entries as row (row.uid)}
@@ -320,7 +325,9 @@
       disabled={kept === 0}
       onclick={confirmReview}
     >
-      <Icon name="add" /><span class="btn-label">Add {kept} to Requests</span>
+      <Icon name="add" /><span class="btn-label">
+        Add {kept} to {scanList}
+      </span>
     </button>
     <!-- One stray tap shouldn't silently throw away the flagged rows. -->
     <button
@@ -335,7 +342,7 @@
 {#if discarding && phase.kind === "reviewing"}
   <Sheet id="discard-sheet" labelledby="discard-title" onclose={() => (discarding = false)}>
     <h2 id="discard-title">Discard this scan?</h2>
-    <p class="note">{discardNote(kept, phase.autoAdded)}</p>
+    <p class="note">{discardNote(kept, phase.autoAdded, scanList)}</p>
     <div class="actions">
       <button id="discard-confirm" class="btn btn-danger" onclick={discardReview}>
         Discard scan

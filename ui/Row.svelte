@@ -5,6 +5,8 @@
   export type RowContext =
     | "upnext"
     | "requests"
+    /** One queue (#277): Up next with no Requests to move to. */
+    | "queue"
     | "played"
     /** A past night's played list, in edit mode: reorderable. */
     | "played-edit"
@@ -65,7 +67,8 @@
   // ...and this share of the card's width to commit.
   const COMMIT = 0.35;
 
-  const swipeable = $derived(context === "upnext" || context === "requests");
+  const swipeable = $derived(context === "upnext" || context === "requests" || context === "queue");
+  const reorderable = $derived(context === "upnext" || context === "queue");
 
   let li: HTMLLIElement | undefined = $state();
   let handle: HTMLButtonElement | undefined = $state();
@@ -230,11 +233,11 @@
   {/if}
   <div
     class="row-body compact"
-    class:has-handle={context === "upnext"}
+    class:has-handle={reorderable}
     style:transform={swipeDx === null ? undefined : `translateX(${swipeDx}px)`}
     style:transition={tracking ? "none" : undefined}
   >
-    {#if context === "upnext"}
+    {#if reorderable}
       <button
         bind:this={handle}
         class="drag-handle"
@@ -323,7 +326,7 @@
           <Icon name="restore" />
         </button>
       {/if}
-      {#if context === "upnext"}
+      {#if reorderable}
         <button
           type="button"
           title="Mark played"
@@ -332,7 +335,8 @@
         >
           <Icon name="played" />
         </button>
-      {:else if context === "requests"}
+      {/if}
+      {#if context === "requests" || context === "queue"}
         <button type="button" title="Bin" aria-label="Bin" onclick={() => actions.bin(row.uid)}>
           <Icon name="bin" />
         </button>
