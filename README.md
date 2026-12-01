@@ -140,13 +140,13 @@ PR previews read and write the `preview` Firestore database in the same
 project, never production's `(default)`:
 
 - **Build:** `VITE_FIRESTORE_DATABASE=preview npm run build`. `firebase-config.ts`
-  picks the database; any other than `(default)` shows the "Test data" bar.
+  picks the database; any other than `(default)` shows the "Test version" bar.
 - **Rules:** the `deploy-preview-data` job deploys the PR's `firestore.rules`
   there (`firebase.preview.json`) before the preview goes up. All PRs share the
   database, so the last preview deployed sets its rules.
 - **Seed:** the same job runs `ui/scripts/seed-preview.mjs`: a past sample night
   and the organiser key. Create-only, so testers' changes stay.
-- **Organisers:** the bar's "Organise this copy" signs a phone up with the key in
+- **Organisers:** the bar's "Be an organiser here" signs a phone up with the key in
   `ui/test-data.json`. It's public on purpose: it only works on `preview`.
 - **Same origin:** previews share production's localStorage, so keys holding
   database-specific state go through `storageKey()` (`ui/test-data.ts`). Auth is

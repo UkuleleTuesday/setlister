@@ -193,7 +193,7 @@
     aria-haspopup="dialog"
     onclick={() => (overlays.testData = true)}
   >
-    <Icon name="testData" />Test data: real nights are safe<Icon name="forward" />
+    <Icon name="testData" />Test version: real nights are safe<Icon name="forward" />
   </button>
 {/if}
 <header class="app-header">
