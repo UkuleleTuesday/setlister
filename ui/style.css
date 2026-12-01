@@ -1546,8 +1546,7 @@ button.window-pill::after {
   display: block;
   margin: var(--space-6) 0 var(--space-5);
 }
-.fresh-intro h2,
-.room-purpose {
+.fresh-intro h2 {
   margin: 0 0 var(--space-2);
   font-size: var(--text-3xl);
   line-height: 1.15;
@@ -1569,38 +1568,16 @@ button.window-pill::after {
 /* --- Room mode (#86) -------------------------------------------------------
    Class-driven like `fresh`. Hides organiser controls; the rules enforce the
    permission. */
-body.room-mode .share-toggle,
-body.room-mode .settings-toggle {
+body.room-mode .share-toggle {
   display: none;
 }
-#session-view.room #window-chip,
 #session-view.room .fresh-intro,
 #session-view.room .setlist-actions,
 #session-view.room #add,
 #session-view.room #review {
   display: none;
 }
-.room-top {
-  display: none;
-}
-#session-view.room .room-top {
-  display: block;
-  margin: var(--space-2) 0 var(--space-2);
-}
-.room-rules {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  color: var(--text-secondary);
-  font-size: var(--text-md);
-}
-.room-identity {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-/* One line, not a box, so the top of the page belongs to the add button. */
+/* One line, not a box: the room has nothing to do with an empty queue. */
 #session-view.room #upnext.empty {
   display: flex;
   align-items: center;
@@ -1623,33 +1600,6 @@ body.room-mode .settings-toggle {
   text-align: left;
   font-size: var(--text-md);
 }
-/* Closed: the room loses the way in, not the view. */
-.requests-closed-note {
-  display: none;
-}
-#session-view.room.requests-closed .room-top,
-#session-view.room.requests-closed .manual-add,
-#session-view.room.requests-closed #add-feedback {
-  display: none;
-}
-#session-view.room.requests-closed .requests-closed-note {
-  display: block;
-  margin: 0 0 var(--space-4);
-}
-
-.requests-opening-soon-note {
-  display: none;
-}
-#session-view.room.requests-opening-soon .room-top,
-#session-view.room.requests-opening-soon .manual-add,
-#session-view.room.requests-opening-soon #add-feedback {
-  display: none;
-}
-#session-view.room.requests-opening-soon .requests-opening-soon-note {
-  display: block;
-  margin: 0 0 var(--space-4);
-}
-
 #support-note {
   margin-top: var(--space-10);
 }

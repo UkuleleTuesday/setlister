@@ -245,10 +245,6 @@ export function homeStatusText({ state, at }: LinkState["status"], now: Date): s
   return "Requests closed";
 }
 
-export function roomWindowText({ state, at }: LinkState["status"]): string {
-  return state === "open" && at ? `Requests open until ${sessionTimeLabel(at)}` : "Requests open";
-}
-
 // Days ahead, "closed here for tonight" read as if the night were over.
 /** The room's line while it can't request: when it can, or that it's over. */
 export function requestsClosedNote({ state, at }: LinkState["status"], now: Date): string {

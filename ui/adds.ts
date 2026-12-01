@@ -95,13 +95,13 @@ export function pickSong(entry: CatalogueEntry) {
 export function confirmRequest({ entry, name, comment }: RequestAnswer) {
   if (name !== null) setPlayerName(name);
   // App dismisses the sheet when requests close, but a tap can race that.
-  if (entry && !organiserStatus.isOrganiser && !linkNow().open) {
+  if (!organiserStatus.isOrganiser && !linkNow().open) {
     notices.requests.show("Requests just closed. Try the whiteboard of wishes!");
     return;
   }
-  if (entry && organiserStatus.isOrganiser && organiserLocked()) return;
+  if (organiserStatus.isOrganiser && organiserLocked()) return;
   // addByName re-checks duplicates: the lists may have moved while the sheet was open.
-  if (!entry || !addByName(entry, comment)) return;
+  if (!addByName(entry, comment)) return;
   if (!organiserStatus.isOrganiser) {
     notices.requests.show(`Added “${entry.title}”. Next one in a minute.`);
   } else if (lists.queue) {

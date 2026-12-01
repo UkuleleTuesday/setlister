@@ -16,7 +16,6 @@ import {
   requestsClosedNote,
   resolveWindow,
   roomNote,
-  roomWindowText,
   scheduleLabel,
   switchHelp,
   toDateTimeInputValue,
@@ -296,7 +295,7 @@ describe("linkState and its wording", () => {
     expect(link.status.state).toBe("open");
     expect(windowChipText(link.status, now)).toMatch(/^Request link open until /);
     expect(linkStateText(link.status, now)).toMatch(/^Open until /);
-    expect(roomWindowText(link.status)).toMatch(/^Requests open until /);
+    expect(homeStatusText(link.status, now)).toMatch(/^Requests open until /);
     expect(switchHelp(null, link, now)).toMatch(/^On schedule, closes at /);
     expect(roomNote(link.open)).toMatch(/^People on the link can add tunes/);
   });
@@ -327,7 +326,7 @@ describe("linkState and its wording", () => {
     const open = linkState({ ...auto, requestsOpen: true }, created, at(2026, 7, 5, 6));
     expect(open.open).toBe(true);
     expect(windowChipText(open.status, created)).toBe("Request link open");
-    expect(roomWindowText(open.status)).toBe("Requests open");
+    expect(homeStatusText(open.status, created)).toBe("Requests open");
     expect(switchHelp(true, open, created)).toBe("Set by hand");
   });
 

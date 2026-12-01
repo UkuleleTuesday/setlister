@@ -35,9 +35,13 @@ class Lists {
   addLockedNote = $derived(organiserLockedNote(session.link.window, session.now));
   // Copying "" or downloading `{rows: []}` would be traps, so export disables.
   exportEmpty = $derived(exportedRows(night.upNext, night.requests).length === 0);
-  closedNote = $derived(requestsClosedNote(session.link.status, session.now));
-  openingSoon = $derived(
-    session.link.soonMinutes === null ? "" : openingSoonNote(session.link.soonMinutes),
+  /** Why the room can't request right now, or "" while it can. */
+  roomShutNote = $derived(
+    !this.room || session.link.open
+      ? ""
+      : session.link.soonMinutes === null
+        ? requestsClosedNote(session.link.status, session.now)
+        : openingSoonNote(session.link.soonMinutes),
   );
 }
 

@@ -45,7 +45,9 @@
   <!-- Pinned to the bottom of the screen (style.css), so a request goes in
        from anywhere in the lists. -->
   <div id="manual-add" class={["manual-add", lists.addLocked && "locked", lists.room && "solo"]}>
-    {#if lists.room}
+    {#if lists.roomShutNote}
+      <p id="requests-closed-note" class="add-locked-note">{lists.roomShutNote}</p>
+    {:else if lists.room}
       <button type="button" class="songbook-trigger btn btn-primary btn-lg" onclick={onAddTune}>
         <Icon name="add" /><span class="btn-label">Request a tune</span>
       </button>
@@ -71,14 +73,6 @@
       </button>
     {/if}
   </div>
-  <!-- Shown by mode CSS only, not `hidden`, so a room device loading a closed
-       session never flashes a control it can't use. -->
-  <p id="requests-closed-note" class="requests-closed-note note">
-    {lists.closedNote}
-  </p>
-  <p id="requests-opening-soon-note" class="requests-opening-soon-note note">
-    {lists.openingSoon}
-  </p>
   <p
     id="add-feedback"
     class={["flash-note", notices.requests.tone === "error" ? "error" : "callout"]}

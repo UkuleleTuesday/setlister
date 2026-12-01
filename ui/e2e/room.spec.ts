@@ -98,6 +98,9 @@ test("the room can leave for the session list and come back", async ({ phone }) 
   await room.goto(`/?session=${id}`);
   await expect(room.locator("body")).toHaveClass(/room-mode/);
   await expect(room.locator("#window-chip")).toBeHidden();
+  await expect(room.locator("#share-toggle")).toBeHidden();
+  // The gear holds this phone's settings, so the room keeps it.
+  await expect(room.locator("#settings-toggle")).toBeVisible();
 
   await room.locator("#back-home").tap();
   await expect(room).toHaveURL(/\/$/);
@@ -135,9 +138,10 @@ test("days before the night, the room hears when requests open, not that they're
   const note = room.locator("#requests-closed-note");
   await expect(note).toBeVisible();
   await expect(note).toHaveText(/^Requests open tomorrow at .+\.$/);
+  await expect(room.locator("#room-window")).toHaveText(/^Requests open \S+ at\s/);
 });
 
-test("the room's Request a tune is pinned to the bottom, and goes when requests shut", async ({
+test("the room's Request a tune is pinned to the bottom, and says why when requests shut", async ({
   phone,
 }) => {
   const organiser = await phone({ twoLists: true });
@@ -156,8 +160,9 @@ test("the room's Request a tune is pinned to the bottom, and goes when requests 
   expect(box.x + box.width).toBeLessThanOrEqual(320);
 
   await setRequests(organiser, false);
-  await expect(room.locator("#requests-closed-note")).toBeVisible();
-  await expect(bar).toBeHidden();
+  await expect(bar.locator("#requests-closed-note")).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Request a tune" })).toHaveCount(0);
+  await expect(room.locator("#room-window")).toHaveText("Requests closed");
 });
 
 test("the coffee note waits until the room has asked for a tune, and Not now holds", async ({
