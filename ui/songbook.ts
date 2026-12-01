@@ -12,3 +12,13 @@ export function catalogueEmptyMessage(status: CatalogueStatus, query: string): s
 export function tonightTagLabel(where: DuplicateWhere): string {
   return { played: "played", upnext: "up next", requests: "requested" }[where];
 }
+
+// Stable, so undated songs keep the order they came in: page order, or the
+// search's ranking.
+export function newestFirst<T extends { id: string }>(
+  entries: T[],
+  added: Record<string, string>,
+): T[] {
+  const time = (entry: T) => Date.parse(added[entry.id] ?? "") || -Infinity;
+  return [...entries].sort((a, b) => time(b) - time(a));
+}

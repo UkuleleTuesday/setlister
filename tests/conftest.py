@@ -35,9 +35,10 @@ def load_fixture(name: str) -> dict:
 
 @pytest.fixture
 def mock_bucket(monkeypatch):
-    """Serve the recorded latest.json/manifest fixtures for any edition."""
+    """Serve the recorded latest.json/manifest/changes fixtures for any edition."""
     latest = load_fixture("latest_current.json")
     manifest = load_fixture("manifest_current.json")
+    changes = load_fixture("changes_current.json")
 
     def fake_get(url, **kwargs):
         request = httpx.Request("GET", url)
@@ -45,6 +46,8 @@ def mock_bucket(monkeypatch):
             return httpx.Response(200, json=latest, request=request)
         if url.endswith(".manifest.json"):
             return httpx.Response(200, json=manifest, request=request)
+        if url.endswith("/changes.json"):
+            return httpx.Response(200, json=changes, request=request)
         return httpx.Response(404, request=request)
 
     monkeypatch.setattr(catalogue.httpx, "get", fake_get)

@@ -4,6 +4,7 @@ export interface CachedCatalogue {
   edition: Edition;
   catalogue: CatalogueEntry[];
   generatedAt: string;
+  added?: Record<string, string>;
   /** Epoch ms; the eviction order. */
   savedAt?: number;
 }

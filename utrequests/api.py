@@ -147,6 +147,7 @@ def _catalogue(request):
         "edition": cat.edition.model_dump(mode="json"),
         "catalogue_generated_at": cat.generated_at,
         "catalogue": [entry.model_dump(mode="json") for entry in cat.entries],
+        "catalogue_added": cat.added,
     }
     return _json(request, json.dumps(payload))
 

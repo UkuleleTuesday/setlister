@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-01",
+    "items": ["The songbook can list the newest tunes first, so you can find what just went in."]
+  },
+  {
     "date": "2026-11-29",
     "items": ["Setlister goes dark when your phone does, so it's easier on the eyes in a dim pub."]
   },

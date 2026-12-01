@@ -69,6 +69,7 @@ def test_catalogue_endpoint_returns_entries(client, mock_bucket):
     assert payload["edition"]["id"] == "current"
     assert len(payload["catalogue"]) == 123
     assert payload["catalogue_generated_at"]
+    assert payload["catalogue_added"]["99-luftballons-nena"]
 
 
 def test_catalogue_endpoint_defaults_edition(client, mock_bucket):
@@ -97,6 +98,7 @@ def test_parse_happy_path(client, mock_bucket, fake_vision):
     assert len(payload["rows"]) == 7
     assert payload["edition"]["id"] == "current"
     assert len(payload["catalogue"]) == 123
+    assert payload["catalogue_added"]
     statuses = {r["status"] for r in payload["rows"]}
     assert "confirmed" in statuses
 

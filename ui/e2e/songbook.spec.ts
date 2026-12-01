@@ -38,6 +38,26 @@ test("search narrows the book, by title or page, says when nothing matches, and 
   await expect(songbook(page)).toBeHidden();
 });
 
+test("newest first puts the latest additions on top, search included", async ({ phone }) => {
+  const page = await phone();
+  await startSession(page);
+  await openSongbook(page);
+
+  const titles = page.locator("#songbook-list .songbook-title");
+  await expect(titles.first()).toHaveText("9 to 5");
+  await songbook(page).getByRole("switch", { name: "Newest first" }).tap();
+  await expect(titles).toHaveText([
+    "Lean on Me",
+    "Jolene",
+    "9 to 5",
+    "Hallelujah",
+    "Let It Be",
+    "Here Comes the Sun",
+  ]);
+  await page.locator("#songbook-search").fill("dolly");
+  await expect(titles).toHaveText(["Jolene", "9 to 5"]);
+});
+
 test("tonight's tags: requested tunes show their thumbs, played ones refuse", async ({ phone }) => {
   const page = await phone({ twoLists: true });
   await startSession(page);
