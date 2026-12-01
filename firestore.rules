@@ -172,9 +172,9 @@ service cloud.firestore {
 function isValidSession(id) {
   let d = request.resource.data;
   return id.matches('^[a-z]+-[a-z]+$')
-    // A new field needs its entry here in the same change: PR previews run new
-    // code against production's rules. Dropping one breaks every write to a doc
-    // that still has it, room requests included.
+    // A new field needs its entry here in the same change, or every write
+    // carrying it is refused. Dropping one breaks every write to a doc that
+    // still has it, room requests included.
     && d.keys().hasOnly(['v', 'rows', 'upNextOrder', 'requestsOrder', 'edition', 'createdBy', 'listed', 'blurb', 'requestsOpen', 'requestsOpensAt', 'requestsClosesAt', 'votes', 'createdAt', 'updatedAt'])
     && d.v == 1
     && d.rows is map

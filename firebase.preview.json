@@ -1,0 +1,7 @@
+{
+  "firestore": {
+    "database": "preview",
+    "location": "europe-west1",
+    "rules": "firestore.rules"
+  }
+}

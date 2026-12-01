@@ -4,7 +4,7 @@
 import type { FirebaseApp } from "firebase/app";
 import type { Auth } from "firebase/auth";
 import type { Firestore } from "firebase/firestore";
-import { firebaseConfig } from "./firebase-config.js";
+import { firebaseConfig, firestoreDatabase } from "./firebase-config.js";
 
 // localhost uses the emulators. A function: this module is imported under node.
 const onLocalhost = () => ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -62,7 +62,7 @@ async function _init() {
     Timestamp,
   } = firestoreModule;
 
-  const db = _getFirestore(app);
+  const db = _getFirestore(app, firestoreDatabase);
 
   // 8081: the Python API has 8080.
   if (onLocalhost()) {

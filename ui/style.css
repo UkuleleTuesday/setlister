@@ -650,6 +650,30 @@ svg.icon.spin {
   display: none !important;
 }
 
+/* Preview builds only (test-data.ts): which data this is, on every view. */
+.test-data-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: max(var(--space-2), env(safe-area-inset-top))
+    max(var(--space-5), env(safe-area-inset-right)) var(--space-2)
+    max(var(--space-5), env(safe-area-inset-left));
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border: none;
+  cursor: pointer;
+}
+/* The bar already clears the notch. */
+.test-data-bar + .app-header {
+  padding-top: var(--space-4);
+}
+
 /* One header for every view: the title stack, then its actions, in main's
    column. The way out and the session's status live in .session-bar below. */
 .app-header {

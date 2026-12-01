@@ -2,9 +2,10 @@
 
 import { downscaleImage } from "./downscale.js";
 import { isRow } from "./row-shape.js";
+import { storageKey } from "./test-data.js";
 import type { Row } from "./types.js";
 
-export const PENDING_REVIEW_KEY = "setlister.review.v1";
+export const PENDING_REVIEW_KEY = storageKey("setlister.review.v1");
 export const PENDING_REVIEW_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 // Leaves the catalogue cache room in localStorage's ~5 MB.
 const PHOTO_MAX_EDGE = 1200;

@@ -16,6 +16,7 @@
   import SharePanel from "./SharePanel.svelte";
   import SongbookSheet from "./SongbookSheet.svelte";
   import SupportNote from "./SupportNote.svelte";
+  import TestDataSheet from "./TestDataSheet.svelte";
   import UpNextSection from "./UpNextSection.svelte";
   import WhatsNewSheet from "./WhatsNewSheet.svelte";
   import { addFromBoard, confirmRequest, pickSong, scanBoard } from "./adds.js";
@@ -43,6 +44,7 @@
   import { holdScreen, screenLock } from "./screen-lock.svelte.js";
   import { features } from "./features.js";
   import { hasTakenPart, readSupportDismissed, writeSupportDismissed } from "./support.js";
+  import { isTestData } from "./test-data.js";
   import { view } from "./view.svelte.js";
   import { organiserStatus } from "./organiser-status.svelte.js";
   import {
@@ -183,6 +185,17 @@
   <title>{pageTitle(inSession ? session.label : "")}</title>
 </svelte:head>
 
+{#if isTestData}
+  <button
+    id="test-data-bar"
+    class="test-data-bar"
+    type="button"
+    aria-haspopup="dialog"
+    onclick={() => (overlays.testData = true)}
+  >
+    <Icon name="testData" />Test version: real nights are safe<Icon name="forward" />
+  </button>
+{/if}
 <header class="app-header">
   <div class="title-stack">
     <p class="club-name eyebrow">Ukulele Tuesday</p>
@@ -448,6 +461,9 @@
 {/if}
 {#if overlays.bin}
   <BinSheet uid={overlays.bin} onclose={() => (overlays.bin = null)} />
+{/if}
+{#if overlays.testData}
+  <TestDataSheet onclose={() => (overlays.testData = false)} />
 {/if}
 {#if overlays.whatsNew}
   <WhatsNewSheet entries={overlays.whatsNew} onclose={() => (overlays.whatsNew = null)} />

@@ -17,6 +17,7 @@ class Overlays {
   photo = $state<string | null>(null);
   /** The uid of the row whose bin awaits a confirm. */
   bin = $state<string | null>(null);
+  testData = $state(false);
 }
 
 export const overlays = new Overlays();
