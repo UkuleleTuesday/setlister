@@ -2,9 +2,10 @@ import type { Page } from "@playwright/test";
 import { expect, storedRowCount, test } from "./fixtures.js";
 import { addByName } from "./steps.js";
 
-function yesterday(): string {
+// Two days back: yesterday's night is still tonight until the 04:00 cutoff.
+function pastDate(): string {
   const d = new Date();
-  d.setDate(d.getDate() - 1);
+  d.setDate(d.getDate() - 2);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
@@ -15,7 +16,7 @@ async function startPastNight(page: Page): Promise<string> {
   // before then can miss it.
   await expect(page.locator("#session-list-status")).toBeHidden();
   await page.locator("#new-session").tap();
-  await page.locator("#new-session-date").fill(yesterday());
+  await page.locator("#new-session-date").fill(pastDate());
   await page.locator("#new-session-start").tap();
   await page.waitForURL(/[?&]session=/);
   return new URL(page.url()).searchParams.get("session")!;
