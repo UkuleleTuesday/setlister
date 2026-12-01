@@ -43,6 +43,18 @@ gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
   --member="serviceAccount:$GCP_DEPLOYER_SERVICE_ACCOUNT" \
   --role=roles/firebase.viewer
 
+# PR previews' test data (README > Test data). deploy-preview-data seeds it, so
+# the deployer can write documents there, and only there.
+if ! gcloud firestore databases describe --database=preview \
+  --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+  gcloud firestore databases create --database=preview --location="$GCP_REGION" \
+    --type=firestore-native --project="$GCP_PROJECT_ID"
+fi
+gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+  --member="serviceAccount:$GCP_DEPLOYER_SERVICE_ACCOUNT" \
+  --role=roles/datastore.user \
+  --condition="expression=resource.name == \"projects/$GCP_PROJECT_ID/databases/preview\",title=preview-database-only"
+
 # Deploying a function that runs as COMPUTE_SA.
 gcloud iam service-accounts add-iam-policy-binding "$COMPUTE_SA" \
   --project="$GCP_PROJECT_ID" \

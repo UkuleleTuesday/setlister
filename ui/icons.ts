@@ -13,6 +13,7 @@ import {
   ClipboardList,
   Download,
   ExternalLink,
+  FlaskConical,
   GripVertical,
   Heart,
   Link,
@@ -66,6 +67,7 @@ export const ICONS = {
   // Leaves the app for another site, in a new tab: not a chevron (DESIGN.md rule 5).
   external: ExternalLink,
   support: Heart,
+  testData: FlaskConical,
 };
 
 export type IconName = keyof typeof ICONS;

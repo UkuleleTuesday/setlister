@@ -15,6 +15,7 @@ import { organiserStatus, setOrganiser } from "./organiser-status.svelte.js";
 import { overlays } from "./overlays.svelte.js";
 import { setPlayerName } from "./player.js";
 import * as sync from "./sync.js";
+import { storageKey } from "./test-data.js";
 
 export type OrganiserStep = "name" | "working" | "done" | "stale" | "error";
 
@@ -26,7 +27,7 @@ class Organiser {
 export const organiser = new Organiser();
 
 // The link's key until it registers or is cancelled, so a reload resumes.
-const PENDING_KEY = "setlister.organiseKey.v1";
+const PENDING_KEY = storageKey("setlister.organiseKey.v1");
 
 const REGISTER_TIMEOUT_MS = 15_000;
 
@@ -68,11 +69,16 @@ export function followOrganiseLinks(): void {
 export function registerFromPaste(text: string): boolean {
   const key = parseOrganiseInput(text);
   if (!key) return false;
+  overlays.settings = false;
+  registerWithKey(key);
+  return true;
+}
+
+/** As if the link holding `key` was tapped. */
+export function registerWithKey(key: string): void {
   linkKey = key;
   writePending(key);
-  overlays.settings = false;
   startRegistration();
-  return true;
 }
 
 export function registerAs(name: string): void {
