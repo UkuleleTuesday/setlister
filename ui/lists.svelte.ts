@@ -25,8 +25,8 @@ class Lists {
   // A View-only link promises the room can only watch. Closing the link
   // doesn't stop the organiser voting.
   votingEnabled = $derived(!this.room || session.link.open);
-  // Organisers add on the room's schedule too. Editing a past night is the
-  // exception: backfilling it is the point.
+  // Organisers can't add before requests open either. Editing a past night is
+  // the exception: backfilling it is the point.
   addLocked = $derived(
     features.organiserAddSchedule &&
       !this.room &&

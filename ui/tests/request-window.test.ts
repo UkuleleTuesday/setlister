@@ -380,31 +380,34 @@ describe("organisers on the schedule", () => {
   const organiserOpen = (meta: Partial<Parameters<typeof linkState>[0]>, now: Date) =>
     linkState({ ...auto, ...meta }, created, now).organiserOpen;
 
-  it("can add only inside the window in auto mode", () => {
+  it("can add once requests open, and after they close, to fix the night", () => {
     expect(organiserOpen({}, at(2026, 7, 4, 17, 59))).toBe(false);
     expect(organiserOpen({}, at(2026, 7, 4, 18))).toBe(true);
-    expect(organiserOpen({}, at(2026, 7, 4, 22, 30))).toBe(false);
+    expect(organiserOpen({}, at(2026, 7, 4, 22, 30))).toBe(true);
+    expect(organiserOpen({}, at(2026, 7, 5, 3, 59))).toBe(true);
   });
 
   it("keeps adding through View only, since the whiteboard carries on", () => {
     expect(organiserOpen({ requestsOpen: false }, at(2026, 7, 4, 21))).toBe(true);
-    expect(organiserOpen({ requestsOpen: false }, at(2026, 7, 4, 23))).toBe(false);
+    expect(organiserOpen({ requestsOpen: false }, at(2026, 7, 4, 23))).toBe(true);
+    expect(organiserOpen({ requestsOpen: false }, at(2026, 7, 4, 17))).toBe(false);
   });
 
   it("can add whenever the link is forced open", () => {
     expect(organiserOpen({ requestsOpen: true }, at(2026, 7, 1, 12))).toBe(true);
   });
 
-  it("follows a moved window", () => {
-    const meta = { requestsClosesAt: at(2026, 7, 4, 23, 30) };
-    expect(organiserOpen(meta, at(2026, 7, 4, 23))).toBe(true);
+  it("follows a moved opening", () => {
+    const meta = { requestsOpensAt: at(2026, 7, 4, 19) };
+    expect(organiserOpen(meta, at(2026, 7, 4, 18, 30))).toBe(false);
+    expect(organiserOpen(meta, at(2026, 7, 4, 19))).toBe(true);
   });
 
   it("can add a session with no date yet", () => {
     expect(linkState(auto, null, at(2026, 7, 4, 12)).organiserOpen).toBe(true);
   });
 
-  it("says when adding opens, or when it closed", () => {
+  it("says when adding opens, and nothing once it has", () => {
     const win = resolveWindow({ sessionCreatedAt: created });
     expect(organiserLockedNote(win, at(2026, 7, 4, 12))).toMatch(
       /^Adding opens with requests at\s.+\.$/,
@@ -412,9 +415,7 @@ describe("organisers on the schedule", () => {
     expect(organiserLockedNote(win, at(2026, 7, 2, 12))).toMatch(
       /^Adding opens with requests \S+ at\s.+\.$/,
     );
-    expect(organiserLockedNote(win, at(2026, 7, 4, 23))).toMatch(
-      /^Adding closed with requests at .+\.$/,
-    );
+    expect(organiserLockedNote(win, at(2026, 7, 4, 23))).toBe("");
   });
 });
 
