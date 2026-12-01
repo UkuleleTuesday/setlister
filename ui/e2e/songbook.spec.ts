@@ -97,7 +97,7 @@ test("the room waits a minute between requests, but can still back a tune", asyn
   await expect(room.locator("#add-feedback")).toHaveText("Your thumbs up is on “Jolene”.");
 });
 
-test("the confirm sheet needs a name, keeps what's typed, renames, and cancels cleanly", async ({
+test("the confirm sheet needs a name, keeps what's typed, and the name lives in Settings", async ({
   phone,
 }) => {
   const organiser = await phone({ twoLists: true });
@@ -129,22 +129,14 @@ test("the confirm sheet needs a name, keeps what's typed, renames, and cancels c
   await expect(sheet).toBeHidden();
   const row = room.locator("#requests-rows").getByRole("listitem").filter({ hasText: "Jolene" });
   await expect(row).toContainText("birthday request!");
-  await expect(room.locator("#room-identity-text")).toHaveText("As Sam");
+  await expect(row).toContainText("Requested by Sam");
 
-  await room.locator("#room-identity-change").tap();
-  await expect(room.locator("#room-request-title")).toHaveText("Your name");
-  await expect(room.locator("#room-request-song")).toBeHidden();
-  await expect(room.locator("#room-request-comment-field")).toBeHidden();
-  await expect(room.locator("#room-request-confirm")).toHaveText("Save");
-  await room.locator("#room-request-name").fill("Samira");
-  await room.locator("#room-request-confirm").tap();
-  await expect(room.locator("#room-identity-text")).toHaveText("As Samira");
-
-  await room.locator("#room-identity-change").tap();
-  await room.locator("#room-request-cancel").tap();
-  await expect(sheet).toBeHidden();
-  await room.locator("#room-identity-change").tap();
-  await sheet.tap({ position: { x: 8, y: 8 } });
-  await expect(sheet).toBeHidden();
-  await expect(room.locator("#room-identity-text")).toHaveText("As Samira");
+  const gear = room.locator("#settings-toggle");
+  await gear.tap();
+  const name = room.locator("#player-name");
+  await expect(name).toHaveValue("Sam");
+  await name.fill("Samira");
+  await gear.tap();
+  await gear.tap();
+  await expect(name).toHaveValue("Samira");
 });

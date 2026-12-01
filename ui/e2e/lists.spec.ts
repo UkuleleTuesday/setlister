@@ -163,7 +163,7 @@ test("export copies and downloads the night, and goes inert when empty", async (
     "Nothing queued yet. Promote a request from below.",
   );
   await expect(page.locator("#requests-empty")).toHaveText(
-    "No requests yet. Snap the board, or add one above.",
+    "No requests yet. Add a tune or snap the board.",
   );
 
   await addByName(page, "Jolene", { name: "Alex" });

@@ -104,19 +104,19 @@ Every view is `.app-header`, then `main`, in one `--page-max` column.
    `.title-tail` keeps a title's chevron on its last word.
 2. **Header popovers** hang from the header's bottom edge, anchored right.
 3. **Session bar.** First in a session's `main`: "All sessions", always
-   labelled, then one status item. That's the request pill on a live night,
-   Edit/Done on a past one (organisers), nothing in room mode. It wraps rather
-   than squeeze.
-4. **Room mode** hides the header's actions and the title's chevron. Nothing
-   else moves.
+   labelled, then one status item. That's the request pill on a live night
+   (a plain `span` in room mode: the room can't change the link), Edit/Done
+   on a past one (organisers). It wraps rather than squeeze.
+4. **Room mode** hides share and the title's chevron. The gear stays: it
+   holds this phone's settings. Nothing else moves.
 5. **Badges** sit inside their button: `.badge-dot` for news, a count for
    people. A count of one is only you, so it hides.
 6. **Notches.** Edge padding is `max(<token>, env(safe-area-inset-*))`. The
    insets read 0 until `index.html` sets `viewport-fit=cover`.
 7. **Add bar.** On a live night, organisers' Add a tune and Snap the board,
    or the room's Request a tune, pin to the bottom edge (`.manual-add`,
-   `--z-bar`). The room's bar hides while requests are shut. The session pads
-   its bottom so the last row clears it.
+   `--z-bar`). While adding is shut, the bar says why instead: organisers
+   also get Schedule. The session pads its bottom so the last row clears it.
 
 ### Asides
 

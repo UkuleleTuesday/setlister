@@ -137,12 +137,6 @@
     </h2>
     <ExportActions {onCopy} {onDownload} />
   </div>
-  <!-- Organisers know the drill; the room gets a line on what this is. -->
-  <p id="upnext-hint" class="list-hint" hidden={visible.length === 0 || !lists.room}>
-    Coming up, in order.{lists.queue && lists.roomOpen
-      ? " Thumbs up the ones you want to hear."
-      : ""}
-  </p>
   <p
     id="upnext-feedback"
     class={["flash-note", notices.upNext.tone === "error" ? "error" : "callout"]}
@@ -178,7 +172,7 @@
   />
   <p id="upnext-empty" class="note" hidden={visible.length > 0}>
     {lists.room
-      ? "Nothing queued yet"
+      ? "Nothing queued yet."
       : lists.queue
         ? "Nothing queued yet. Add a tune or snap the board."
         : "Nothing queued yet. Promote a request from below."}

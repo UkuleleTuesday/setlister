@@ -24,15 +24,11 @@
   const visible = $derived(workingRequests(night.requests));
   const sorted = $derived(sortForDisplay(visible, night.votes));
 
-  // The room has no camera, and a closed link has no way in to point at.
+  // The room has no camera, and a locked bar has no add to point at.
   const emptyText = $derived(
-    lists.room
-      ? lists.roomOpen
-        ? "No requests yet. Be the first: tap Request a tune."
-        : "No requests yet."
-      : lists.addLocked
-        ? "No requests yet."
-        : "No requests yet. Snap the board, or add one above.",
+    lists.room || lists.addLocked
+      ? "No requests yet."
+      : "No requests yet. Add a tune or snap the board.",
   );
 </script>
 
@@ -45,19 +41,13 @@
         · {visible.length}
       </span>
     </h2>
-    <!-- A closed room can't vote, so no hint about thumbs. -->
-    <p
-      id="requests-hint"
-      class="list-hint"
-      hidden={visible.length === 0 || !lists.room || !lists.roomOpen}
-    >
-      Thumbs up the ones you want to hear.
-    </p>
   {/if}
   <!-- Pinned to the bottom of the screen (style.css), so a request goes in
        from anywhere in the lists. -->
   <div id="manual-add" class={["manual-add", lists.addLocked && "locked", lists.room && "solo"]}>
-    {#if lists.room}
+    {#if lists.roomShutNote}
+      <p id="requests-closed-note" class="add-locked-note">{lists.roomShutNote}</p>
+    {:else if lists.room}
       <button type="button" class="songbook-trigger btn btn-primary btn-lg" onclick={onAddTune}>
         <Icon name="add" /><span class="btn-label">Request a tune</span>
       </button>
@@ -83,14 +73,6 @@
       </button>
     {/if}
   </div>
-  <!-- Shown by mode CSS only, not `hidden`, so a room device loading a closed
-       session never flashes a control it can't use. -->
-  <p id="requests-closed-note" class="requests-closed-note note">
-    {lists.closedNote}
-  </p>
-  <p id="requests-opening-soon-note" class="requests-opening-soon-note note">
-    {lists.openingSoon}
-  </p>
   <p
     id="add-feedback"
     class={["flash-note", notices.requests.tone === "error" ? "error" : "callout"]}

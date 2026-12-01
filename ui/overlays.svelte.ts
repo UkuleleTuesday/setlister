@@ -12,7 +12,7 @@ class Overlays {
   newSession = $state(false);
   songbook = $state(false);
   /** The confirm sheet; entry null means a rename. */
-  request = $state<{ entry: CatalogueEntry | null } | null>(null);
+  request = $state<{ entry: CatalogueEntry } | null>(null);
   whatsNew = $state.raw<WhatsNewEntry[] | null>(null);
   photo = $state<string | null>(null);
   /** The uid of the row whose bin awaits a confirm. */

@@ -21,7 +21,6 @@ class Lists {
   /** One queue (#277): Up next, then the unarranged requests. Same data, so devices can differ. */
   queue = $derived(features.singleQueue && !devTools.twoLists);
   room = $derived(!organiserStatus.isOrganiser);
-  roomOpen = $derived(this.room && session.link.open);
   // A View-only link promises the room can only watch. Closing the link
   // doesn't stop the organiser voting.
   votingEnabled = $derived(!this.room || session.link.open);
@@ -36,9 +35,13 @@ class Lists {
   addLockedNote = $derived(organiserLockedNote(session.link.window, session.now));
   // Copying "" or downloading `{rows: []}` would be traps, so export disables.
   exportEmpty = $derived(exportedRows(night.upNext, night.requests).length === 0);
-  closedNote = $derived(requestsClosedNote(session.link.status, session.now));
-  openingSoon = $derived(
-    session.link.soonMinutes === null ? "" : openingSoonNote(session.link.soonMinutes),
+  /** Why the room can't request right now, or "" while it can. */
+  roomShutNote = $derived(
+    !this.room || session.link.open
+      ? ""
+      : session.link.soonMinutes === null
+        ? requestsClosedNote(session.link.status, session.now)
+        : openingSoonNote(session.link.soonMinutes),
   );
 }
 

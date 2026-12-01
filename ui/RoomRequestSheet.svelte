@@ -10,7 +10,7 @@
   import type { CatalogueEntry } from "./types.js";
 
   export interface RequestAnswer {
-    entry: CatalogueEntry | null;
+    entry: CatalogueEntry;
     /** Null when the sheet didn't ask for one. */
     name: string | null;
     comment: string;
@@ -21,8 +21,7 @@
     onConfirm,
     onclose,
   }: {
-    /** Null for a rename (from "change"). */
-    entry: CatalogueEntry | null;
+    entry: CatalogueEntry;
     onConfirm: (answer: RequestAnswer) => void;
     onclose: () => void;
   } = $props();
@@ -33,9 +32,9 @@
   let comment = $state("");
   let error = $state("");
 
-  const askName = $derived(!hasName || !entry);
+  const askName = !hasName;
   const typed = $derived(Boolean(comment.trim()) || (askName && name.trim() !== night.name.trim()));
-  const title = $derived(entry ? (hasName ? "Add this request?" : "Who’s asking?") : "Your name");
+  const title = hasName ? "Add this request?" : "Who’s asking?";
 
   let nameInput: HTMLInputElement | undefined = $state();
   let confirmButton: HTMLButtonElement | undefined = $state();
@@ -61,7 +60,7 @@
 
 <Sheet id="room-request-sheet" labelledby="room-request-title" {onclose} holdsInput={typed}>
   <h2 id="room-request-title">{title}</h2>
-  <p id="room-request-song" class="room-request-song" hidden={!entry}>{entry?.display ?? ""}</p>
+  <p id="room-request-song" class="room-request-song">{entry.display}</p>
   <div id="room-request-name-field" hidden={!askName}>
     <label class="field">
       <span>Your name</span>
@@ -77,20 +76,18 @@
     </label>
     <p class="note">It goes on your request, so the room knows whose tune it is.</p>
   </div>
-  <div id="room-request-comment-field" hidden={!entry}>
-    <label class="field">
-      <span>Comment (optional)</span>
-      <input
-        type="text"
-        id="room-request-comment"
-        maxlength="120"
-        autocomplete="off"
-        placeholder="e.g. birthday request!"
-        bind:value={comment}
-        onkeydown={onEnter}
-      />
-    </label>
-  </div>
+  <label class="field">
+    <span>Comment (optional)</span>
+    <input
+      type="text"
+      id="room-request-comment"
+      maxlength="120"
+      autocomplete="off"
+      placeholder="e.g. birthday request!"
+      bind:value={comment}
+      onkeydown={onEnter}
+    />
+  </label>
   <ErrorText id="room-request-error" hidden={!error}>{error}</ErrorText>
   <div class="actions">
     <button
@@ -99,7 +96,7 @@
       bind:this={confirmButton}
       onclick={confirm}
     >
-      {entry ? "Add request" : "Save"}
+      Add request
     </button>
     <button id="room-request-cancel" class="btn btn-soft" onclick={onclose}>Cancel</button>
   </div>

@@ -100,7 +100,7 @@ test("a past night opens as a recap, and Edit backfills and fixes the order", as
     .poll(() => titles(room, "#recap-rows"))
     .toEqual(["Jolene", "Hallelujah", "Let It Be"]);
   await expect(room.locator("#past-edit")).toHaveCount(0);
-  await expect(room.locator(".room-top:visible")).toHaveCount(0);
+  await expect(room.locator("#room-window")).toHaveCount(0);
 });
 
 test("leaving a past night drops edit mode", async ({ phone }) => {
