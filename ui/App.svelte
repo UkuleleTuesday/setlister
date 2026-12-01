@@ -365,7 +365,7 @@
           <h2>No tunes yet</h2>
           <p>
             {lists.addLocked
-              ? "Tunes go in while requests are open."
+              ? "Tunes go in once requests open."
               : "Snap the whiteboard, or add tunes from the songbook."}
           </p>
         </div>

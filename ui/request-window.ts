@@ -132,7 +132,7 @@ export function fromDateTimeInputValue(value: string | null | undefined): Date |
 
 export interface LinkState {
   open: boolean;
-  /** Organisers can add: on schedule, or forced open. View only doesn't stop them. */
+  /** Organisers can add: once requests have opened, or forced open. View only doesn't stop them. */
   organiserOpen: boolean;
   soonMinutes: number | null;
   window: RequestWindow | null;
@@ -154,7 +154,10 @@ export function linkState(meta: LinkMeta, sessionCreatedAt: Date | null, now: Da
   const soonMinutes = !open && mode === null ? minutesUntilOpen(win, now) : null;
   return {
     open,
-    organiserOpen: mode === true || isWithinWindow(win, now),
+    // Only the opening locks organisers out (stale pages, see
+    // DEFAULT_OPEN_LEAD_MS). After the close they still fix the night's
+    // mistakes and omissions, up to when it turns past.
+    organiserOpen: mode === true || !win || now >= win.opensAt,
     soonMinutes,
     window: win,
     status: windowStatus({ mode, window: win, now }),
@@ -264,11 +267,10 @@ export function requestsClosedNote({ state, at }: LinkState["status"], now: Date
   return "Requests are closed here for tonight. Pop your tune on the whiteboard of wishes instead.";
 }
 
-/** Why an organiser can't add right now: adding follows the request schedule. */
+/** Why an organiser can't add yet: adding opens with requests. */
 export function organiserLockedNote(win: RequestWindow | null, now: Date): string {
-  if (!win) return "";
-  if (now < win.opensAt) return `Adding opens with requests ${whenOpens(win.opensAt, now)}.`;
-  return `Adding closed with requests at ${sessionTimeLabel(win.closesAt)}.`;
+  if (!win || now >= win.opensAt) return "";
+  return `Adding opens with requests ${whenOpens(win.opensAt, now)}.`;
 }
 
 export function openingSoonNote(minutes: number): string {

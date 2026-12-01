@@ -203,6 +203,27 @@ test("organisers add on the request schedule: a night ahead is shut until the li
   await expect(organiser.locator("#requests-rows > li")).toHaveCount(1);
 });
 
+test("organisers keep adding after requests close, to fix the night", async ({ phone }) => {
+  const organiser = await phone({ twoLists: true });
+  await startSession(organiser);
+  await organiser.locator("#window-chip").tap();
+  await organiser.locator("#request-link-schedule > summary").tap();
+  const closes = organiser.locator("#request-link-close-time");
+  const aMinuteAgo = await organiser.evaluate(() => {
+    const d = new Date(Date.now() - 60_000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
+  await closes.fill(aMinuteAgo);
+  await closes.dispatchEvent("change");
+  await expect(organiser.locator("#request-link-help")).toHaveText(/^On schedule, closed at /);
+  await organiser.locator("#request-link-close").tap();
+
+  await expect(organiser.locator("#add-locked-note")).toHaveCount(0);
+  await addByName(organiser, "Jolene", { name: "Alex" });
+  await expect(organiser.locator("#requests-rows > li")).toHaveCount(1);
+});
+
 test("View only shuts the room's way in, not the organisers'", async ({ phone }) => {
   const organiser = await phone({ twoLists: true });
   await startSession(organiser);
