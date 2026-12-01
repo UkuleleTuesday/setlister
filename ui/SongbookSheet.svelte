@@ -8,6 +8,7 @@
   import Sheet from "./Sheet.svelte";
   import { indexTonight, matchKey } from "./dupes.js";
   import { catalogue } from "./catalogue.svelte.js";
+  import { features } from "./features.js";
   import { shownWhere } from "./lists.svelte.js";
   import { night } from "./night.svelte.js";
   import { notices } from "./notices.svelte.js";
@@ -34,7 +35,9 @@
   let list: HTMLUListElement | undefined = $state();
   let closeButton: HTMLButtonElement | undefined = $state();
 
-  const hasDates = $derived(Object.keys(catalogue.added).length > 0);
+  const hasDates = $derived(
+    features.songbookNewestFirst && Object.keys(catalogue.added).length > 0,
+  );
   const found = $derived(query.trim() ? searchSongs(catalogue.entries, query) : catalogue.entries);
   const songs = $derived(newest && hasDates ? newestFirst(found, catalogue.added) : found);
   const tonight = $derived(indexTonight(night.upNext, night.requests));

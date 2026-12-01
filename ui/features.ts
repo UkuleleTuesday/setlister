@@ -15,4 +15,6 @@ export const features = {
   organiserAddsToUpNext: false,
   /** One karaoke-style queue: Up next, then unarranged requests, in arrival order (#277). Developer tools can turn it off per device. */
   singleQueue: true,
+  /** The songbook's Newest first switch, from the book's changes.json. Shows only once the API sends dates. */
+  songbookNewestFirst: true,
 };
