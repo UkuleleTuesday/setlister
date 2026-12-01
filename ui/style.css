@@ -2252,6 +2252,9 @@ body.room-mode .settings-toggle {
   -webkit-appearance: none;
   appearance: none;
 }
+#songbook-sheet .songbook-sort {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-1);
+}
 #songbook-sheet .songbook-wait {
   margin: 0 0 var(--space-3);
 }

@@ -26,6 +26,11 @@ export const CATALOGUE: CatalogueEntry[] = [
 
 export const bySong = (title: string) => CATALOGUE.find((e) => e.title === title)!;
 
+export const ADDED: Record<string, string> = {
+  [bySong("Lean on Me").id]: "2026-11-24T21:00:00+00:00",
+  [bySong("Jolene").id]: "2026-11-17T21:00:00+00:00",
+};
+
 /**
  * What /api/parse answers: rows, an error, "hang" (the cancel path), or rows
  * once `release` resolves (a scan still running when the test moves on).
@@ -51,6 +56,7 @@ export async function stubApi(context: BrowserContext, parseRows: () => ParseRow
         edition: EDITION,
         catalogue_generated_at: "2026-11-24T00:00:00Z",
         catalogue: CATALOGUE,
+        catalogue_added: ADDED,
       });
     }
     if (path === "/api/parse") {

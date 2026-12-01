@@ -63,6 +63,39 @@ def test_fetch_catalogue_uses_fixtures(mock_bucket):
     assert cat.entry_by_page(99999) is None
 
 
+def test_fetch_catalogue_dates_each_song_by_its_latest_add(mock_bucket):
+    added = fetch_catalogue("current").added
+    assert added == {
+        "99-luftballons-nena": "2026-07-07T21:00:00+00:00",
+        "accidentally-in-love-counting-crows": "2026-06-30T21:00:00+00:00",
+    }
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        lambda req: httpx.Response(404, request=req),
+        lambda req: httpx.Response(200, text="not json", request=req),
+        lambda req: httpx.Response(200, json=["not", "a", "history"], request=req),
+        lambda req: httpx.Response(200, json={"entries": [{"added": 3}]}, request=req),
+    ],
+)
+def test_fetch_catalogue_survives_a_missing_or_broken_changelog(
+    monkeypatch, mock_bucket, reply
+):
+    real_get = catalogue.httpx.get
+
+    def fake_get(url, **kwargs):
+        if url.endswith("/changes.json"):
+            return reply(httpx.Request("GET", url))
+        return real_get(url, **kwargs)
+
+    monkeypatch.setattr(catalogue.httpx, "get", fake_get)
+    cat = fetch_catalogue("current")
+    assert cat.entries
+    assert cat.added == {}
+
+
 def test_fetch_catalogue_caches(monkeypatch, mock_bucket):
     fetch_catalogue("current")
     monkeypatch.setattr(

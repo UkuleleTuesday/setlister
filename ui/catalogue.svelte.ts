@@ -15,6 +15,8 @@ class Catalogue {
   /** Replaced whole, never edited: no need for deep state. */
   entries = $state.raw<CatalogueEntry[]>([]);
   generatedAt = $state("");
+  /** Entry id -> ISO time it last joined the book. */
+  added = $state.raw<Record<string, string>>({});
   /** Separate from `entries` so an empty list never masquerades as "no matches". */
   status = $state<CatalogueStatus>("loading");
   editionId = $state("current");
@@ -34,6 +36,7 @@ function restoreCached(editionId: string): boolean {
   if (!entry) return false;
   catalogue.entries = entry.catalogue;
   catalogue.generatedAt = entry.generatedAt || "";
+  catalogue.added = entry.added || {};
   loadedEditionId = editionId;
   catalogue.status = "ready";
   return true;
@@ -68,6 +71,7 @@ export function scopeCatalogueToEdition(editionId: string) {
   if (editionId !== loadedEditionId) {
     if (!restoreCached(editionId)) {
       catalogue.entries = [];
+      catalogue.added = {};
       catalogue.status = "loading";
       loadedEditionId = null;
     }
@@ -124,12 +128,14 @@ export function adoptCatalogue(data: CatalogueResponse, requested: string) {
   loadedEditionId = requested;
   catalogue.entries = data.catalogue;
   catalogue.generatedAt = data.catalogue_generated_at || "";
+  catalogue.added = data.catalogue_added || {};
   catalogue.status = "ready";
   if (data.edition?.id) {
     saveCachedCatalogue(data.edition.id, {
       edition: data.edition,
       catalogue: data.catalogue,
       generatedAt: catalogue.generatedAt,
+      added: catalogue.added,
     });
   }
 }

@@ -57,4 +57,5 @@ def parse_photo(
             catalogue_generated_at=catalogue.generated_at,
             rows=rows,
             catalogue=catalogue.entries,
+            catalogue_added=catalogue.added,
         )
