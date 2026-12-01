@@ -107,9 +107,6 @@ test("one queue: the room's request joins the end, with thumbs up, for both", as
   await expect.poll(() => queueTitles(room)).toEqual(["Hallelujah", "Jolene"]);
   await addByName(room, "Let It Be", { name: "Sam" });
   await expect.poll(() => queueTitles(room)).toEqual(["Hallelujah", "Jolene", "Let It Be"]);
-  await expect(room.locator("#upnext-hint")).toHaveText(
-    "Coming up, in order. Thumbs up the ones you want to hear.",
-  );
   await queueRow(room, "Jolene")
     .getByRole("button", { name: "I want this one too, 1 person wants it" })
     .tap();

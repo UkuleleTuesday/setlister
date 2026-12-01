@@ -349,14 +349,8 @@
 
         <div class="room-top">
           <h2 class="room-purpose">Pick a tune for tonight</h2>
-          <p class="room-purpose-sub">
-            Choose one from the Ukulele Tuesday songbook and add it to {lists.queue
-              ? "the end of Up next"
-              : "tonight's requests"}.
-          </p>
           <div class="room-rules">
             <span id="room-window" class="window-pill">{roomWindowText(session.link.status)}</span>
-            <span>One request a minute</span>
             <!-- "change" reopens the confirm sheet: room mode hides the gear. -->
             <span id="room-identity" class="room-identity" hidden={!roomName}>
               <span id="room-identity-text">As {roomName}</span>
@@ -366,7 +360,7 @@
                 type="button"
                 onclick={() => (overlays.request = { entry: null })}
               >
-                change
+                Change
               </button>
             </span>
           </div>
