@@ -174,16 +174,11 @@ function scannedRow(row: Omit<Row, "uid">): Row {
 export async function scanBoard(file: File, signal: AbortSignal): Promise<ScanOutcome> {
   const sessionId = sync.getSessionId();
   const upload = await downscaleImage(file);
-  const data = await requestParse(
-    API_BASE,
-    upload,
-    // Not the select's value: it can lag behind night.edition.
-    { edition: night.edition?.id || catalogue.editionId },
-    signal,
-  );
+  const edition = night.edition?.id || catalogue.editionId;
+  const data = await requestParse(API_BASE, upload, { edition }, signal);
   // ScanFlow aborts on leaving, but a reply already read beats the abort (#184).
   if (sync.getSessionId() !== sessionId) throw new DOMException("Left the session", "AbortError");
-  adoptCatalogue(data);
+  adoptCatalogue(data, edition);
   const { fresh, flagged, skipped } = planScan(
     data.rows.map(scannedRow),
     night.upNext,

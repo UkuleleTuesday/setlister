@@ -19,7 +19,7 @@
   import UpNextSection from "./UpNextSection.svelte";
   import WhatsNewSheet from "./WhatsNewSheet.svelte";
   import { addFromBoard, confirmRequest, pickSong, scanBoard } from "./adds.js";
-  import { scopeCatalogueToEdition } from "./catalogue.svelte.js";
+  import { chooseEdition } from "./catalogue.svelte.js";
   import { lists } from "./lists.svelte.js";
   import { night } from "./night.svelte.js";
   import { notices } from "./notices.svelte.js";
@@ -30,7 +30,6 @@
   import { isWithinWindow, roomWindowText, windowChipText } from "./request-window.js";
   import { leaveToHome, openSession, startSession } from "./routing.js";
   import { commitOrder, copySetlist, downloadSetlist, rowActions } from "./rows.js";
-  import { persist } from "./save.js";
   import { pageTitle } from "./session-index.js";
   import { session } from "./session.svelte.js";
   import {
@@ -427,12 +426,7 @@
 {/if}
 {#if overlays.sessionDetails}
   <SessionDetailsSheet
-    onEdition={(editionId) => {
-      // At once, so a cached book switch reaches peers even if the refresh
-      // never lands.
-      scopeCatalogueToEdition(editionId);
-      persist();
-    }}
+    onEdition={chooseEdition}
     onVisibility={changeVisibility}
     onBlurb={changeBlurb}
     onRequestLink={openRequestLink}

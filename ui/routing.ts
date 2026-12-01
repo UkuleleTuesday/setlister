@@ -2,7 +2,7 @@
 // Back button and iOS edge-swipe work for free.
 
 import type { NewSessionChoice } from "./NewSessionSheet.svelte";
-import { catalogue, scopeCatalogueToEdition } from "./catalogue.svelte.js";
+import { editionFor, scopeCatalogueToEdition } from "./catalogue.svelte.js";
 import { loadHistory } from "./history.svelte.js";
 import { applyRemoteState } from "./live.js";
 import { night } from "./night.svelte.js";
@@ -107,12 +107,8 @@ export async function openSession(id: string, { songbook = false } = {}) {
 
 export async function startSession({ createdAt, listed, editionId, blurb }: NewSessionChoice) {
   // Never null: every session names its book. If the listing never loaded,
-  // the bare id will do (loadCatalogue enriches it).
-  const chosenEdition = catalogue.editions.find((e) => e.id === editionId) || {
-    id: editionId,
-    title: "",
-    description: "",
-  };
+  // the bare id will do: editionLabel() spells it out.
+  const chosenEdition = editionFor(editionId);
   let id: string;
   try {
     id = await sync.createSession(chosenEdition, applyRemoteState, {
