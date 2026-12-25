@@ -304,6 +304,7 @@ jobs:
         uses: rossjrw/pr-preview-action@v1
         with:
           source-dir: ui/dist
+          pages-base-url: setlister.ukuleletuesday.ie
 
   cleanup-ui-preview:
     name: Cleanup UI Preview
@@ -320,3 +321,4 @@ jobs:
         uses: rossjrw/pr-preview-action@v1
         with:
           source-dir: ui/dist
+          pages-base-url: setlister.ukuleletuesday.ie
