@@ -175,13 +175,13 @@ budget alert on the project.
 
 ### One-time setup
 
-Custom domain (DNS is at Cloudflare):
+Custom domain:
 
-1. CNAME `setlister` → `ukuleletuesday.github.io.`, DNS only (grey cloud):
-   Pages can't issue its certificate behind Cloudflare's proxy.
-2. Org Settings → Pages → verify `ukuleletuesday.ie` (a TXT record), so no
-   other repo can claim its subdomains.
-3. Repo Settings → Pages: custom domain `setlister.ukuleletuesday.ie`, then
+1. DNS: the CNAME `setlister` → `ukuleletuesday.github.io`, DNS only, lives in
+   `cloudflare.tf` in
+   [infrastructure](https://github.com/UkuleleTuesday/infrastructure), with
+   the org's Pages domain verification.
+2. Repo Settings → Pages: custom domain `setlister.ukuleletuesday.ie`, then
    **Enforce HTTPS** once the certificate is issued.
 
 The old `ukuleletuesday.github.io/setlister/` URLs redirect. Sign-ins are per
