@@ -1,5 +1,7 @@
 <!-- routing.ts creates the session behind `onStart`: this sheet never writes to Firestore. -->
 <script lang="ts">
+  import BlurbField from "./BlurbField.svelte";
+  import ErrorText from "./ErrorText.svelte";
   import Icon from "./Icon.svelte";
   import Sheet from "./Sheet.svelte";
   import { catalogue } from "./catalogue.svelte.js";
@@ -22,6 +24,7 @@
     createdAt: Date | null;
     listed: boolean;
     editionId: string;
+    blurb: string;
   }
 
   let {
@@ -42,6 +45,7 @@
   // night shouldn't quietly become next Tuesday's songbook too.
   let editionId = $state("current");
   let visibility: "shared" | "unlisted" = $state("shared");
+  let blurb = $state("");
   // Both selects ship a "current" option, so the default path never depends
   // on /api/editions answering.
   const editions = $derived(
@@ -53,6 +57,12 @@
   // start() re-checks Firestore and overrides it.
   let planned: SessionEntry | null = $derived(
     partitionSessions(history.entries).upcoming[0] ?? null,
+  );
+  const changed = $derived(
+    date !== dateDefault ||
+      editionId !== "current" ||
+      visibility !== "shared" ||
+      blurb.trim() !== "",
   );
   let busy = $state(false);
   let error = $state("");
@@ -89,7 +99,7 @@
           throw new Error(`a session is already planned for ${sessionDateLabel(found.createdAt)}`);
         }
       }
-      await onStart({ createdAt, listed, editionId: editionId || "current" });
+      await onStart({ createdAt, listed, editionId: editionId || "current", blurb });
     } catch (err) {
       // Stay open with the date intact. A found planned night keeps Start disabled.
       error = `Couldn’t start a session: ${(err as Error).message}`;
@@ -107,7 +117,7 @@
 </script>
 
 <!-- No autofocus: today is usually right, so the date picker stays shut. -->
-<Sheet id="new-session-sheet" labelledby="new-session-title" {onclose}>
+<Sheet id="new-session-sheet" labelledby="new-session-title" {onclose} holdsInput={changed}>
   <h2 id="new-session-title">New session</h2>
   <label class="field">
     <span>Date</span>
@@ -119,8 +129,13 @@
       onkeydown={onDateKeydown}
     />
   </label>
-  <!-- Read-only: the share panel edits the window once the session exists. -->
+  <!-- Read-only: the request link sheet edits the window once the session exists. -->
   <p class="note" id="new-session-window-note">{windowNote}</p>
+  <BlurbField
+    id="new-session-blurb"
+    help="Optional. Everyone sees it on home and at the top of the night. Public, and it stays with the night."
+    bind:value={blurb}
+  />
   <label class="field">
     <span>Songbook</span>
     <select id="new-session-edition" bind:value={editionId}>
@@ -142,7 +157,7 @@
   <div id="new-session-notice" class="note planned-notice" hidden={!blocked}>
     {planned ? plannedSessionMessage(planned) : ""}
   </div>
-  <div id="new-session-error" class="error" hidden={!error}>{error}</div>
+  <ErrorText id="new-session-error" hidden={!error}>{error}</ErrorText>
   <div class="actions">
     <!-- The first create lazy-loads Firestore, hence the spinner. -->
     <button
@@ -155,5 +170,4 @@
     </button>
     <button id="new-session-cancel" class="btn btn-soft" onclick={onclose}>Cancel</button>
   </div>
-  <p class="sheet-hint">Tap outside to close</p>
 </Sheet>

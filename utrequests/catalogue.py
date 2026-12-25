@@ -2,7 +2,8 @@
 
 ``<edition>/latest.json`` names the manifest. Its ``content_info.file_names``
 are in page order, one page per song, so song *i* is on
-``page_indices.body.first_page + i``.
+``page_indices.body.first_page + i``. ``<edition>/changes.json``, newest first,
+says when each song was added.
 """
 
 import re
@@ -78,6 +79,33 @@ def build_catalogue(manifest: dict, edition_id: str) -> Catalogue:
     )
 
 
+def added_dates(changes: dict, entries: list[CatalogueEntry]) -> dict[str, str]:
+    """Entry id -> ``generated_at`` of the publish that last added it.
+
+    The latest add wins: a seasonal song rotated out and back is new again.
+    """
+    ids = {entry.display: entry.id for entry in entries}
+    added: dict[str, str] = {}
+    for change in changes.get("entries") or []:
+        when = change.get("generated_at")
+        if not isinstance(when, str):
+            continue
+        for display in change.get("added") or []:
+            entry_id = ids.get(display)
+            if entry_id and entry_id not in added:
+                added[entry_id] = when
+    return added
+
+
+def _fetch_added(base: str, entries: list[CatalogueEntry]) -> dict[str, str]:
+    # Best effort: an edition without a changelog still has a catalogue.
+    try:
+        changes = httpx.get(f"{base}/changes.json", timeout=20).raise_for_status()
+        return added_dates(changes.json(), entries)
+    except (httpx.HTTPError, ValueError, AttributeError, TypeError):
+        return {}
+
+
 def fetch_catalogue(
     edition: str | None = None, *, ttl: float | None = None
 ) -> Catalogue:
@@ -115,6 +143,7 @@ def fetch_catalogue(
         raise CatalogueError(f"Failed to fetch catalogue for '{edition}': {e}") from e
 
     catalogue = build_catalogue(manifest, edition)
+    catalogue.added = _fetch_added(base, catalogue.entries)
     _cache[edition] = (time.monotonic(), catalogue)
     return catalogue
 

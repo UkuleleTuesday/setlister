@@ -5,6 +5,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+# The project policy has a conditional binding (preview database), so every
+# other project binding names --condition=None, or gcloud prompts.
+
 # Non-secret config, shared with CI.
 set -a
 # shellcheck disable=SC1091
@@ -33,15 +36,30 @@ fi
 
 gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
   --member="serviceAccount:$GCP_DEPLOYER_SERVICE_ACCOUNT" \
-  --role=roles/cloudfunctions.admin
+  --role=roles/cloudfunctions.admin \
+  --condition=None
 
 # deploy-rules: firebase-tools also needs to read the Firebase project config.
 gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
   --member="serviceAccount:$GCP_DEPLOYER_SERVICE_ACCOUNT" \
-  --role=roles/firebaserules.admin
+  --role=roles/firebaserules.admin \
+  --condition=None
 gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
   --member="serviceAccount:$GCP_DEPLOYER_SERVICE_ACCOUNT" \
-  --role=roles/firebase.viewer
+  --role=roles/firebase.viewer \
+  --condition=None
+
+# PR previews' test data (README > Test data). deploy-preview-data seeds it, so
+# the deployer can write documents there, and only there.
+if ! gcloud firestore databases describe --database=preview \
+  --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+  gcloud firestore databases create --database=preview --location="$GCP_REGION" \
+    --type=firestore-native --project="$GCP_PROJECT_ID"
+fi
+gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+  --member="serviceAccount:$GCP_DEPLOYER_SERVICE_ACCOUNT" \
+  --role=roles/datastore.user \
+  --condition="expression=resource.name == \"projects/$GCP_PROJECT_ID/databases/preview\",title=preview-database-only"
 
 # Deploying a function that runs as COMPUTE_SA.
 gcloud iam service-accounts add-iam-policy-binding "$COMPUTE_SA" \
@@ -76,10 +94,12 @@ gcloud iam service-accounts add-iam-policy-binding \
 # The function's runtime access.
 gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
   --member="serviceAccount:$COMPUTE_SA" \
-  --role=roles/aiplatform.user
+  --role=roles/aiplatform.user \
+  --condition=None
 gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
   --member="serviceAccount:$COMPUTE_SA" \
-  --role=roles/cloudtrace.agent
+  --role=roles/cloudtrace.agent \
+  --condition=None
 
 echo
 echo "Done."

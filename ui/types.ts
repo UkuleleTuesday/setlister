@@ -46,11 +46,10 @@ export interface Row {
   explanation: string;
   removed?: boolean;
   played?: boolean;
+  /** Legacy: binning now deletes the row. Older nights can still hold these, kept hidden. */
   binned?: boolean;
   /** ISO-8601 UTC, set with `played`. */
   playedAt?: string;
-  /** ISO-8601 UTC, set with `binned`. */
-  binnedAt?: string;
 }
 
 export type RequestsSwitch = "auto" | "open" | "closed";
@@ -76,10 +75,10 @@ export interface SyncFields {
 export interface SessionMeta {
   createdBy: string;
   listed: boolean;
+  /** The organisers' note on home's card for this night; "" shows the default. */
+  blurb: string;
   /** true = forced open, false = forced closed, null = auto (request-window.ts). */
   requestsOpen: boolean | null;
   requestsOpensAt: Date | null;
   requestsClosesAt: Date | null;
-  /** The doc has no `listed` field: it predates visibility. */
-  legacy: boolean;
 }

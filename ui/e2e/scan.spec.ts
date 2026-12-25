@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { bySong } from "./api.js";
 import { features } from "../features.js";
-import { expect, storedRowCount, test } from "./fixtures.js";
+import { expect, seedSession, storedRowCount, test } from "./fixtures.js";
 import { addByName, startSession } from "./steps.js";
 
 // A 1x1 PNG: small enough that downscale.ts sends it as is.
@@ -33,8 +33,8 @@ test("a scan adds confident rows and reviews the rest", async ({ phone, parseRow
       explanation: "Title only, no page to confirm it",
     },
   ];
-  const page = await phone();
-  const id = await startSession(page);
+  const page = await phone({ twoLists: true });
+  await startSession(page);
 
   // The camera button opens the OS picker, so feed the hidden input directly.
   await page.locator("#photo-input").setInputFiles({
@@ -47,9 +47,6 @@ test("a scan adds confident rows and reviews the rest", async ({ phone, parseRow
   await expect(review).toBeVisible();
   await expect(page.locator("#review-rows").getByRole("listitem")).toHaveCount(1);
   await expect(page.locator("#review-confirm")).toHaveText("Add 1 to Requests");
-  // Wait for the confident row's push to land: confirming between that push
-  // and its snapshot loses the reviewed row (#153). Drop once that's fixed.
-  await expect.poll(() => storedRowCount(id)).toBe(1);
   await page.locator("#review-confirm").tap();
   await expect(review).toBeHidden();
 
@@ -81,7 +78,7 @@ const snap = (page: Page) =>
   });
 
 test("a scan with nothing to check just says what it added", async ({ phone, parseRows }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await addByName(page, "Jolene", { name: "Alex" });
   parseRows.current = [parsed("Jolene", "confirmed"), parsed("Let It Be", "confirmed")];
@@ -99,7 +96,7 @@ test("review: remove and restore, correct a song, check the photo", async ({
   phone,
   parseRows,
 }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   parseRows.current = [parsed("Lean on Me", "needs_review"), parsed("x", "unmatched", "Jolly")];
   await snap(page);
@@ -107,6 +104,8 @@ test("review: remove and restore, correct a song, check the photo", async ({
   const review = page.locator("#review");
   await expect(review).toBeVisible();
   await expect(page.locator("#add")).toBeHidden();
+  // A second photo would drop this review (#197).
+  await expect(page.locator("#camera-button")).toBeDisabled();
   const confirm = page.locator("#review-confirm");
   await expect(confirm).toHaveText("Add 2 to Requests");
   const rows = page.locator("#review-rows > li");
@@ -134,9 +133,66 @@ test("review: remove and restore, correct a song, check the photo", async ({
 
   await confirm.tap();
   await expect(review).toBeHidden();
+  await expect(page.locator("#camera-button")).toBeEnabled();
   const requests = page.locator("#requests-rows").getByRole("listitem");
   await expect(requests.filter({ hasText: "Lean on Me" })).toBeVisible();
   await expect(requests.filter({ hasText: "Jolene" })).toBeVisible();
+});
+
+// Back held down can skip straight from one night to another, past home.
+test("a scan still running when you switch nights lands in neither", async ({
+  phone,
+  parseRows,
+}) => {
+  const other = "quiet-banjo";
+  await seedSession(other);
+  const page = await phone({ twoLists: true });
+  await page.goto(`/?session=${other}`);
+  // Joined, or the join lands after the tap and reopens the night.
+  await expect(
+    page.getByRole("button", { name: `Sharing session ${other}. Tap for options` }),
+  ).toBeVisible();
+  await page.locator("#back-home").tap();
+  await expect(page.locator("#session-list-status")).toBeHidden();
+  await page.locator("#new-session").tap();
+  await page.locator("#new-session-start").tap();
+  await expect(page).not.toHaveURL(new RegExp(`session=${other}`));
+  await expect(page.locator("#session-view")).toBeVisible();
+  const scanned = new URL(page.url()).searchParams.get("session")!;
+
+  let release!: (rows: unknown[]) => void;
+  parseRows.current = { release: new Promise((resolve) => (release = resolve)) };
+  await snap(page);
+  await expect(page.locator("#scan-overlay")).toBeVisible();
+
+  await page.evaluate(() => history.go(-2));
+  await expect(page).toHaveURL(new RegExp(`session=${other}$`));
+  await expect(page.locator("#scan-overlay")).toBeHidden();
+  release([parsed("Lean on Me", "confirmed"), parsed("Jolene", "needs_review")]);
+
+  // Anything the scan let through would land before this does.
+  await addByName(page, "Hallelujah", { name: "Alex" });
+  await expect.poll(() => storedRowCount(other)).toBe(1);
+  await expect(page.locator("#requests-rows").getByRole("listitem")).toHaveCount(1);
+  await expect(page.locator("#review")).toBeHidden();
+  expect(await storedRowCount(scanned)).toBe(0);
+});
+
+// Row.svelte has no removed state: the lists rely on this.
+test("a row removed in review never reaches the night", async ({ phone, parseRows }) => {
+  const page = await phone({ twoLists: true });
+  const id = await startSession(page);
+  parseRows.current = [parsed("Lean on Me", "needs_review"), parsed("Jolene", "conflict")];
+  await snap(page);
+
+  const rows = page.locator("#review-rows > li");
+  await rows.nth(0).getByRole("button", { name: "Remove row" }).tap();
+  await page.locator("#review-confirm").tap();
+
+  const requests = page.locator("#requests-rows").getByRole("listitem");
+  await expect(requests).toHaveCount(1);
+  await expect(requests.filter({ hasText: "Jolene" })).toBeVisible();
+  await expect.poll(() => storedRowCount(id)).toBe(1);
 });
 
 test("review offers runner-up songs only where the reader wasn't sure", async ({
@@ -144,7 +200,7 @@ test("review offers runner-up songs only where the reader wasn't sure", async ({
   parseRows,
 }) => {
   test.skip(!features.reviewSuggestions, "features.reviewSuggestions is off");
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   const runnerUp = (title: string) => ({ entry: bySong(title), title_score: 60, page_delta: 0 });
   parseRows.current = [
@@ -180,7 +236,7 @@ test("a flagged copy of a listed song arrives removed, and cancel asks first", a
   phone,
   parseRows,
 }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await addByName(page, "Jolene", { name: "Alex" });
   parseRows.current = [parsed("Jolene", "needs_review"), parsed("Hallelujah", "conflict")];
@@ -191,11 +247,13 @@ test("a flagged copy of a listed song arrives removed, and cancel asks first", a
   await expect(first.locator(".dup-note")).toHaveText("Already in Requests");
   await expect(page.locator("#review-confirm")).toHaveText("Add 1 to Requests");
 
-  page.once("dialog", (dialog) => dialog.dismiss());
   await page.locator("#review-cancel").tap();
+  await expect(page.locator("#discard-sheet")).toContainText("1 tune still to check goes.");
+  await page.locator("#discard-keep").tap();
+  await expect(page.locator("#discard-sheet")).toBeHidden();
   await expect(page.locator("#review")).toBeVisible();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#review-cancel").tap();
+  await page.locator("#discard-confirm").tap();
   await expect(page.locator("#review")).toBeHidden();
   // Empty #add has no height, so check the flag, not visibility.
   await expect(page.locator("#add")).not.toHaveAttribute("hidden");
@@ -214,6 +272,7 @@ test("a scan can be cancelled, and a server error says why", async ({
   await snap(page);
   await expect(page.locator("#scan-overlay")).toBeVisible();
   await expect(page.locator("#scan-status-text")).toHaveText("Reading the board…");
+  await expect(page.locator("#camera-button")).toBeDisabled();
   await page.locator("#scan-cancel").tap();
   await expect(page.locator("#scan-result")).toHaveText("Scan cancelled. Nothing was added.");
   await expect(page.locator("#preview-wrap")).toBeHidden();
@@ -236,8 +295,42 @@ test("leaving the session drops a review in progress", async ({ phone, parseRows
 
   await page.locator("#back-home").tap();
   await expect(page.locator("#home")).toBeVisible();
-  await page.locator("#next-session .next-session-card").tap();
+  await page.locator("#next-session-open").tap();
   await expect(page.locator("#session-view")).toBeVisible();
   await expect(page.locator("#review")).toBeHidden();
   await expect(page.locator("#requests-rows").getByRole("listitem")).toHaveCount(0);
+});
+
+test("a review survives a reload as it was left, and is gone once done", async ({
+  phone,
+  parseRows,
+}) => {
+  parseRows.current = [parsed("Lean on Me", "needs_review"), parsed("x", "unmatched", "Jolly")];
+  const page = await phone({ twoLists: true });
+  await startSession(page);
+  await snap(page);
+  const rows = page.locator("#review-rows > li");
+  await rows.nth(1).getByRole("button", { name: "Remove row" }).tap();
+  // The photo is saved after the rows, so the reload could beat it.
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("setlister.review.v1")!).photo))
+    .toMatch(/^data:image\//);
+
+  await page.reload();
+  await expect(page.locator("#review")).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toHaveClass(/removed/);
+  await expect(page.locator("#review-confirm")).toHaveText("Add 1 to Requests");
+  await expect(page.locator("#camera-button")).toBeDisabled();
+  await rows.nth(0).locator(".warn-icon").tap();
+  await expect(page.locator("#photo-lightbox-img")).toHaveAttribute("src", /^data:image\//);
+  await page.locator("#photo-lightbox").tap();
+
+  await page.locator("#review-confirm").tap();
+  await expect(page.locator("#review")).toBeHidden();
+  const id = new URL(page.url()).searchParams.get("session")!;
+  await expect.poll(() => storedRowCount(id)).toBe(1);
+  await page.reload();
+  await expect(page.locator("#requests-rows").getByRole("listitem")).toHaveCount(1);
+  await expect(page.locator("#review")).toBeHidden();
 });

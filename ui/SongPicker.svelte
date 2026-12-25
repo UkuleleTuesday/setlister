@@ -18,6 +18,7 @@
 
 <script lang="ts">
   import { indexTonight, matchKey } from "./dupes.js";
+  import { shownWhere } from "./lists.svelte.js";
   import { searchSongs } from "./search.js";
   import { type CatalogueStatus, catalogueEmptyMessage, tonightTagLabel } from "./songbook.js";
   import type { CatalogueEntry, Row } from "./types.js";
@@ -139,7 +140,7 @@
           <span class="song-picker-name">{entry.display}</span>{#if existing}<span
               class="tonight-tag"
             >
-              {tonightTagLabel(existing.where)}
+              {tonightTagLabel(shownWhere(existing.where))}
             </span>{/if}<span class="page-badge">p.{entry.page}</span>
         </li>
       {/each}

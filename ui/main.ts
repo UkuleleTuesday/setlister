@@ -17,11 +17,10 @@ import {
 } from "./organiser.svelte.js";
 import { currentRouteId, followBackButton, navigateTo, setView } from "./routing.js";
 import { restore } from "./save.js";
-import { retireModeLinks } from "./view-mode.js";
+import { retakeScreen } from "./screen-lock.svelte.js";
 
 // First: strip an organiser key from the address bar.
 takeOrganiseLink();
-retireModeLinks();
 restore();
 // After restore(): needs the saved name.
 startRegistration();
@@ -41,6 +40,7 @@ followOrganiseLinks();
 // not a page load, is when a new night usually starts.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") refreshCatalogueIfStale();
+  retakeScreen();
 });
 
 // Independent requests, so no waterfall: Firestore must not gate the catalogue.

@@ -3,7 +3,7 @@
 // writes nothing but the two updates firestore.rules allows (see Room writes).
 //
 // firestore.rules checks the doc with hasOnly: a new field needs its rules
-// entry in the same change. Metadata (createdBy, listed, requests*) stays out
+// entry in the same change. Metadata (createdBy, listed, blurb, requests*) stays out
 // of serialize()/diff() so the debounced row push never touches it.
 //
 // Default in-memory cache: offline writes flush on reconnect, not after a reload.
@@ -13,7 +13,7 @@ import { parseEdition } from "./editions.js";
 import { type Fx, getFirestore } from "./firebase.js";
 import { isRow } from "./row-shape.js";
 import { generateSessionId } from "./session-id.js";
-import { INDEX_COLLECTION, indexEntryData, timestampToDate } from "./session-index.js";
+import { INDEX_COLLECTION, cleanBlurb, indexEntryData, timestampToDate } from "./session-index.js";
 import type {
   Edition,
   ListState,
@@ -33,7 +33,7 @@ export type SyncStatus =
   | { status: "connected"; id: string }
   | { status: "expired"; id: string | null }
   | { status: "left" }
-  | { status: "error"; error: unknown };
+  | { status: "writeFailed"; error: unknown };
 
 /** An updateDoc payload: dotted field paths to values or sentinels. */
 export type Updates = Record<string, unknown>;
@@ -64,10 +64,10 @@ let metaCallback: ((meta: SessionMeta) => void) | null = null;
 const EMPTY_META: SessionMeta = {
   createdBy: "",
   listed: false,
+  blurb: "",
   requestsOpen: null,
   requestsOpensAt: null,
   requestsClosesAt: null,
-  legacy: false,
 };
 let meta: SessionMeta = { ...EMPTY_META };
 
@@ -110,12 +110,10 @@ export function readMeta(data: unknown): SessionMeta {
   return {
     createdBy: typeof doc.createdBy === "string" ? doc.createdBy : "",
     listed: doc.listed === true,
+    blurb: typeof doc.blurb === "string" ? doc.blurb : "",
     requestsOpen: doc.requestsOpen === true ? true : doc.requestsOpen === false ? false : null,
     requestsOpensAt: timestampToDate(doc.requestsOpensAt),
     requestsClosesAt: timestampToDate(doc.requestsClosesAt),
-    // Not the same as `listed: false`: backfillListing() firing on that would
-    // re-list an unlisted night whenever its share link is opened.
-    legacy: !data || !("listed" in doc),
   };
 }
 
@@ -124,34 +122,12 @@ function emitMeta(data: unknown): void {
   const changed =
     next.createdBy !== meta.createdBy ||
     next.listed !== meta.listed ||
+    next.blurb !== meta.blurb ||
     next.requestsOpen !== meta.requestsOpen ||
     next.requestsOpensAt?.getTime() !== meta.requestsOpensAt?.getTime() ||
     next.requestsClosesAt?.getTime() !== meta.requestsClosesAt?.getTime();
   meta = next;
   if (changed && metaCallback) metaCallback({ ...meta });
-}
-
-// Lists a pre-visibility session when it's opened. Legacy only: a deliberately
-// unlisted session has no index row either (see readMeta).
-export async function backfillListing(): Promise<void> {
-  if (!sessionId || !meta.legacy) return;
-  const id = sessionId;
-  try {
-    const { db, fx } = await getFirestore();
-    if (sessionId !== id) return; // left while awaiting the SDK
-    const indexRef = fx.doc(db, INDEX_COLLECTION, id);
-    if ((await fx.getDoc(indexRef)).exists()) return; // another client got there first
-    // One batch: an index row without `listed: true` reads as "Unlisted".
-    const batch = fx.writeBatch(db);
-    batch.update(fx.doc(db, "sessions", id), { listed: true });
-    batch.set(
-      indexRef,
-      indexEntryData({ createdBy: meta.createdBy, createdAt: sessionCreatedAt }, fx),
-    );
-    await batch.commit();
-  } catch {
-    /* offline, denied, or racing another client: the next open retries */
-  }
 }
 
 export function getSessionId(): string | null {
@@ -230,13 +206,13 @@ function deepCopy<T>(obj: T): T {
 // Ids have only ~10k combos, so claim one in a transaction and retry on a
 // collision. A listed session's index row goes in the same transaction.
 export async function createSession(
-  getState: () => LocalState,
+  edition: Edition,
   applyStateFn: ApplyState,
-  sessionMeta: { createdBy?: string; listed?: boolean; createdAt?: Date | null },
+  sessionMeta: { createdBy?: string; listed?: boolean; createdAt?: Date | null; blurb?: string },
 ): Promise<string> {
   const { db, fx } = await getFirestore();
-  const serialized = serialize(getState());
-  const next = readMeta(sessionMeta);
+  const serialized = serialize({ upNext: [], requests: [], edition });
+  const next = readMeta({ ...sessionMeta, blurb: cleanBlurb(sessionMeta?.blurb || "") });
   const pickedAt = sessionMeta?.createdAt instanceof Date ? sessionMeta.createdAt : null;
   let id: string | null = null;
 
@@ -256,14 +232,19 @@ export async function createSession(
           listed: next.listed,
           // No requests* fields: absent reads as auto. PR previews run against
           // production's rules, where one unknown key fails hasOnly and so
-          // breaks "New session"; keep new fields out of this write.
+          // breaks "New session"; keep new fields out of this write. An empty
+          // blurb is left out for the same reason.
+          ...(next.blurb && { blurb: next.blurb }),
           createdAt: pickedAt ? fx.Timestamp.fromDate(pickedAt) : fx.serverTimestamp(),
           updatedAt: fx.serverTimestamp(),
         });
         if (next.listed) {
           tx.set(
             fx.doc(db, INDEX_COLLECTION, candidate),
-            indexEntryData({ createdBy: next.createdBy, createdAt: pickedAt }, fx),
+            indexEntryData(
+              { createdBy: next.createdBy, createdAt: pickedAt, blurb: next.blurb },
+              fx,
+            ),
           );
         }
         id = candidate;
@@ -328,13 +309,34 @@ export async function setSessionListed(listed: boolean): Promise<void> {
   if (listed) {
     batch.set(
       indexRef,
-      indexEntryData({ createdBy: meta.createdBy, createdAt: sessionCreatedAt }, fx),
+      indexEntryData(
+        { createdBy: meta.createdBy, createdAt: sessionCreatedAt, blurb: meta.blurb },
+        fx,
+      ),
     );
   } else {
     batch.delete(indexRef);
   }
   await batch.commit();
   meta = { ...meta, listed };
+}
+
+// Mirrored onto the index row, which is all home reads. Empty deletes the field.
+// Throws rather than no-ops: the page shows before joinSession lands, and a
+// silent return would read as saved and the sheet would drop the note.
+export async function setSessionBlurb(text: string): Promise<void> {
+  if (!sessionId) throw new Error("still connecting to the session");
+  const id = sessionId;
+  const blurb = cleanBlurb(text);
+  const { db, fx } = await getFirestore();
+  const value = blurb || fx.deleteField();
+  const batch = fx.writeBatch(db);
+  batch.update(fx.doc(db, "sessions", id), { blurb: value, updatedAt: fx.serverTimestamp() });
+  // update(), not set(): a set's Date-precision createdAt can fail the rules'
+  // equality check against a server timestamp.
+  if (meta.listed) batch.update(fx.doc(db, INDEX_COLLECTION, id), { blurb: value });
+  await batch.commit();
+  meta = { ...meta, blurb };
 }
 
 // Honour-system: firestore.rules can't tell a room device from an organiser's,
@@ -395,37 +397,36 @@ export function leaveSession(): void {
 function attachListener(db: Firestore, fx: Fx): void {
   if (!sessionId) return;
   const ref = fx.doc(db, "sessions", sessionId);
-  unsubscribe = fx.onSnapshot(
-    ref,
-    (snap) => {
-      // Skip the echo of our own optimistic writes: it could clobber newer
-      // local state.
-      if (snap.metadata.hasPendingWrites) return;
+  unsubscribe = fx.onSnapshot(ref, (snap) => {
+    // Skip the echo of our own optimistic writes: it could clobber newer
+    // local state.
+    if (snap.metadata.hasPendingWrites) return;
 
-      if (!snap.exists()) {
-        // Rules deny client deletes, but say so rather than silently stop syncing.
-        const goneId = sessionId;
-        teardown();
-        emitStatus({ status: "expired", id: goneId });
-        return;
-      }
+    if (!snap.exists()) {
+      // Rules deny client deletes, but say so rather than silently stop syncing.
+      const goneId = sessionId;
+      teardown();
+      emitStatus({ status: "expired", id: goneId });
+      return;
+    }
 
-      const remote = snap.data();
-      if (gestureActive) {
-        deferredSnapshot = remote;
-        return;
-      }
-      applyRemote(remote);
-    },
-    (err) => {
-      emitStatus({ status: "error", error: err });
-    },
-  );
+    const remote = snap.data();
+    if (gestureActive) {
+      deferredSnapshot = remote;
+      return;
+    }
+    applyRemote(remote);
+  });
 }
 
+// A snapshot that lands while an edit waits for its push predates that edit:
+// applied as is, it would wipe the edit, and the push would find nothing to
+// send (#153). So the edit is replayed on top, and still pushed.
 function applyRemote(remote: unknown): void {
-  lastRemote = deepCopy(rawSyncFields(remote));
-  applyState?.(deserialize(remote));
+  const fields = deepCopy(rawSyncFields(remote));
+  const shown = pendingState ? rebase(lastRemote, serialize(pendingState), fields) : fields;
+  lastRemote = fields;
+  applyState?.(deserialize(shown));
   sessionCreatedAt = readCreatedAt(remote) ?? sessionCreatedAt;
   emitMeta(remote);
 }
@@ -509,29 +510,56 @@ export function notifyLocalChange(state: LocalState): void {
 
 async function flushPush(): Promise<void> {
   if (!sessionId || !pendingState) return;
-  const state = pendingState;
-  pendingState = null;
-
-  const current = serialize(state);
   const { db, fx } = await getFirestore();
-  if (!sessionId) return; // left while awaiting the SDK
+  // Taken only now, so a snapshot landing during the await still rebases it.
+  if (!sessionId || !pendingState) return;
+  const current = serialize(pendingState);
+  pendingState = null;
 
   const updates = diff(lastRemote, current, fx);
   if (!updates) return;
 
   updates.updatedAt = fx.serverTimestamp();
-  // Legacy docs (before #77) carry a TTL field; strip it so the TTL policy
-  // can't sweep them.
-  updates.expiresAt = fx.deleteField();
   // Optimistic: the echo snapshot is skipped, so lastRemote advances here.
+  // A refused write needs no undo: Firestore follows it with a snapshot of
+  // the doc as it was, which applyRemote() takes.
   lastRemote = deepCopy(current);
 
   try {
     const ref = fx.doc(db, "sessions", sessionId);
     await fx.updateDoc(ref, updates);
   } catch (err) {
-    emitStatus({ status: "error", error: err });
+    emitStatus({ status: "writeFailed", error: err });
   }
+}
+
+/**
+ * `remote` with `local`'s changes since `base` replayed on top: the same
+ * granularity diff() pushes (whole rows and order arrays, single vote leaves).
+ */
+export function rebase(base: SyncFields | null, local: SyncFields, remote: SyncFields): SyncFields {
+  const out = deepCopy(remote);
+  const was = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const baseRows = base?.rows || {};
+  for (const uid of new Set([...Object.keys(baseRows), ...Object.keys(local.rows)])) {
+    if (was(baseRows[uid], local.rows[uid])) continue;
+    if (uid in local.rows) out.rows[uid] = deepCopy(local.rows[uid]);
+    else delete out.rows[uid];
+  }
+  if (!was(base?.upNextOrder, local.upNextOrder)) out.upNextOrder = [...local.upNextOrder];
+  if (!was(base?.requestsOrder, local.requestsOrder)) out.requestsOrder = [...local.requestsOrder];
+  if (!was(base?.edition, local.edition)) out.edition = deepCopy(local.edition);
+  const baseVotes = base?.votes || {};
+  for (const uid of new Set([...Object.keys(baseVotes), ...Object.keys(local.votes)])) {
+    const before = baseVotes[uid] || {};
+    const after = local.votes[uid] || {};
+    for (const clientId of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      if (!!before[clientId] === !!after[clientId]) continue;
+      if (after[clientId]) out.votes[uid] = { ...out.votes[uid], [clientId]: true };
+      else if (typeof out.votes[uid] === "object") delete out.votes[uid][clientId];
+    }
+  }
+  return out;
 }
 
 export function diff(

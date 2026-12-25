@@ -2,10 +2,14 @@
   import { flushSync } from "svelte";
   import { on } from "svelte/events";
   import ExportActions from "./ExportActions.svelte";
+  import Icon from "./Icon.svelte";
   import RowCard, { type RowActions } from "./Row.svelte";
+  import { workingUpNext } from "./gig-state.js";
   import RowGroup from "./RowGroup.svelte";
   import { lists, rowVote } from "./lists.svelte.js";
   import { night } from "./night.svelte.js";
+  import { notices } from "./notices.svelte.js";
+  import { queueRows } from "./queue.js";
   import { playedOrder } from "./recap.js";
   import { session } from "./session.svelte.js";
 
@@ -22,7 +26,9 @@
     onDownload: () => void;
   } = $props();
 
-  const visible = $derived(night.upNext.filter((e) => !e.binned && !e.played));
+  const visible = $derived(
+    lists.queue ? queueRows(night.upNext, night.requests) : workingUpNext(night.upNext),
+  );
   const played = $derived(playedOrder(night.upNext));
   let dragOrder: string[] | null = $state(null);
   let dragUid: string | null = $state(null);
@@ -131,7 +137,29 @@
     </h2>
     <ExportActions {onCopy} {onDownload} />
   </div>
-  <p id="upnext-hint" class="list-hint" hidden={visible.length === 0}>Coming up, in order.</p>
+  <p
+    id="upnext-feedback"
+    class={["flash-note", notices.upNext.tone === "error" ? "error" : "callout"]}
+    aria-live="polite"
+    hidden={!notices.upNext.text}
+  >
+    {#if notices.upNext.tone === "error"}<Icon name="error" />{/if}<span>
+      {notices.upNext.text}
+    </span>
+  </p>
+  <ul id="upnext-rows" bind:this={list} {@attach reorder}>
+    {#each shown as row (row.uid)}
+      <RowCard
+        {row}
+        context={lists.room ? "room-upnext" : lists.queue ? "queue" : "upnext"}
+        {actions}
+        vote={rowVote(row)}
+        isNext={row.uid === nextUid}
+        dragging={row.uid === dragUid}
+      />
+    {/each}
+  </ul>
+  <!-- After the queue: what's done shouldn't push what's coming down. -->
   <RowGroup
     id="played-group"
     iconName="played"
@@ -142,19 +170,11 @@
     startOpen={session.past}
     numbered={session.past}
   />
-  <ul id="upnext-rows" bind:this={list} {@attach reorder}>
-    {#each shown as row (row.uid)}
-      <RowCard
-        {row}
-        context={lists.room ? "room-upnext" : "upnext"}
-        {actions}
-        vote={rowVote(row)}
-        isNext={row.uid === nextUid}
-        dragging={row.uid === dragUid}
-      />
-    {/each}
-  </ul>
   <p id="upnext-empty" class="note" hidden={visible.length > 0}>
-    {lists.room ? "Nothing queued yet" : "Nothing queued yet. Promote a request from below."}
+    {lists.room
+      ? "Nothing queued yet."
+      : lists.queue
+        ? "Nothing queued yet. Add a tune or snap the board."
+        : "Nothing queued yet. Promote a request from below."}
   </p>
 </section>

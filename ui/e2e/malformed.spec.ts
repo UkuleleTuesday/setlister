@@ -74,7 +74,7 @@ async function withBadSavedState(page: Page) {
 test("bad rows and a bad edition cost those entries, not the night, and the next push prunes them", async ({
   phone,
 }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   const id = await startSession(organiser);
   await addByName(organiser, "Jolene", { name: "Alex" });
   await expect.poll(() => storedRowCount(id)).toBe(1);
@@ -83,14 +83,14 @@ test("bad rows and a bad edition cost those entries, not the night, and the next
   // Organiser gets it live; a fresh phone opens it cold.
   const rows = (page: Page) => page.locator("#requests-rows > li");
   await expect(rows(organiser).filter({ hasText: "Let It Be" })).toBeVisible();
-  const other = await phone();
+  const other = await phone({ twoLists: true });
   await withBadSavedState(other);
   await other.goto(`/?session=${id}`);
   await expect(rows(other).filter({ hasText: "Jolene" })).toBeVisible();
   await expect(rows(other).filter({ hasText: "Let It Be" })).toBeVisible();
   await expect(rows(other)).toHaveCount(3); // Jolene, alts, odd
 
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await room.goto(`/?session=${id}`);
   await expect(rows(room).filter({ hasText: "Jolene" })).toBeVisible();
   await addByName(other, "Hallelujah", { name: "Sam" });

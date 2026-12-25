@@ -9,4 +9,6 @@ export interface CatalogueResponse {
   edition: Edition;
   catalogue: CatalogueEntry[];
   catalogue_generated_at: string;
+  /** Entry id -> ISO time it last joined the book. Absent from older APIs. */
+  catalogue_added?: Record<string, string>;
 }

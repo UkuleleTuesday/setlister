@@ -12,10 +12,15 @@ service cloud.firestore {
       allow delete: if false;
 
       // A subcollection so heartbeats never rewrite the session doc. Delete
-      // lets a client retract its own presence on leave.
+      // lets a client retract its own presence on leave. clientId is
+      // self-chosen, so anyone can fake or drop a row; accepted, as presence
+      // grants nothing.
       match /presence/{clientId} {
         allow read: if true;
-        allow create, update: if isValidPresence();
+        // Sessions are never deleted, so update needn't re-check.
+        allow create: if isValidPresence()
+          && exists(/databases/$(database)/documents/sessions/$(id));
+        allow update: if isValidPresence();
         allow delete: if true;
       }
     }
@@ -69,13 +74,37 @@ service cloud.firestore {
       let before = resource.data;
       let after = request.resource.data;
       let rows = after.rows.diff(before.rows);
-      return after.diff(before).affectedKeys().hasOnly(['rows', 'requestsOrder', 'votes', 'updatedAt'])
+      return roomIsTakingRequests(before)
+        && after.diff(before).affectedKeys().hasOnly(['rows', 'requestsOrder', 'votes', 'updatedAt'])
         && after.updatedAt == request.time
         && rows.removedKeys().size() == 0
         && rows.changedKeys().size() == 0
         && ((rows.addedKeys().size() == 0 && after.requestsOrder == before.requestsOrder)
             || isNewRoomRequest(before, after))
         && roomVotesOk(before, after);
+    }
+
+    // Mirrors request-window.ts linkState plus session-index.ts isPastNight, as
+    // a superset: the room view must never offer a write these refuse. Rules
+    // have no time zones, so the local-time bounds (the 22:30 or 04:00 default
+    // close, the night's end at the next local 04:00) become `nightEnd`, which
+    // is later than both: a night ends at most a day after it starts, plus a
+    // DST hour. `grace` covers phone clocks running fast or slow.
+    function roomIsTakingRequests(d) {
+      let mode = d.get('requestsOpen', null);
+      let start = d.createdAt;
+      let grace = duration.value(5, 'm');
+      let nightEnd = start + duration.value(25, 'h');
+      let opens = d.get('requestsOpensAt', start - duration.value(2, 'h'));
+      let closes = d.get('requestsClosesAt', nightEnd);
+      // With only opensAt set, the client fails open when its default close
+      // falls at or before it, and that close is only known to be after `start`.
+      let opensBinds = 'requestsClosesAt' in d || opens <= start;
+      return mode != false
+        && request.time < nightEnd + grace
+        && (mode == true
+            || closes <= opens
+            || ((!opensBinds || request.time >= opens - grace) && request.time < closes + grace));
     }
 
     // The new row's uid is requestsOrder's last element (arrayUnion appends):
@@ -95,15 +124,43 @@ service cloud.firestore {
         && row.removed == false && row.played == false && row.binned == false
         && row.raw_title is string && row.raw_title.size() <= 200
         && row.addedBy is string && row.addedBy.size() <= 60
-        && (row.notes == null || (row.notes is string && row.notes.size() <= 120));
+        && (row.notes == null || (row.notes is string && row.notes.size() <= 120))
+        // The rest of an add from the songbook (adds.ts), so a request can't
+        // fill the night's 1 MiB document on its own (#154).
+        && (row.get('raw_page', null) == null || row.raw_page is number)
+        && row.get('crossed_out', false) is bool
+        && row.get('status', 'confirmed') in ['confirmed', 'needs_review', 'conflict', 'unmatched']
+        && row.get('method', 'none') in ['high_confidence', 'page_recovery', 'title_only', 'conflict', 'none']
+        && row.get('confidence', 1) is number
+        && row.get('alternatives', []) is list && row.get('alternatives', []).size() == 0
+        && row.get('explanation', '') is string && row.get('explanation', '').size() <= 100
+        && isCatalogueEntry(row.get('match', null));
     }
 
-    // Who voted inside a row stays on trust.
+    // models.py CatalogueEntry: a field added there needs its entry here, or
+    // every room request fails.
+    function isCatalogueEntry(m) {
+      return m == null || (m is map
+        && m.keys().hasOnly(['id', 'display', 'title', 'artist', 'page'])
+        && m.get('id', '') is string && m.get('id', '').size() <= 100
+        && m.get('display', '') is string && m.get('display', '').size() <= 300
+        && m.get('title', '') is string && m.get('title', '').size() <= 200
+        && (m.get('artist', null) == null || (m.artist is string && m.artist.size() <= 200))
+        && (m.get('page', null) == null || m.page is number));
+    }
+
+    // Who voted inside a row stays on trust, but one tune's voters are capped,
+    // as the rows are, so votes can't fill the document either (#154). Values
+    // new since before are the one tune's voters after this write.
     function roomVotesOk(before, after) {
-      let v = after.get('votes', {}).diff(before.get('votes', {}));
+      let was = before.get('votes', {});
+      let now = after.get('votes', {});
+      let v = now.diff(was);
+      let changed = now.values().removeAll(was.values());
       return v.removedKeys().size() == 0
         && v.affectedKeys().size() <= 1
-        && v.affectedKeys().hasOnly(after.rows.keys());
+        && v.affectedKeys().hasOnly(after.rows.keys())
+        && (changed.size() == 0 || (changed.size() == 1 && changed[0].size() <= 100));
     }
 
     match /{document=**} {
@@ -115,30 +172,30 @@ service cloud.firestore {
 function isValidSession(id) {
   let d = request.resource.data;
   return id.matches('^[a-z]+-[a-z]+$')
-    // A new field needs its entry here in the same change: PR previews run new
-    // code against production's rules. Legacy `name` and `expiresAt` stay so
-    // old docs remain writable.
-    && d.keys().hasOnly(['v', 'rows', 'upNextOrder', 'requestsOrder', 'edition', 'name', 'createdBy', 'listed', 'requestsOpen', 'requestsOpensAt', 'requestsClosesAt', 'votes', 'createdAt', 'updatedAt', 'expiresAt'])
+    // A new field needs its entry here in the same change, or every write
+    // carrying it is refused. Dropping one breaks every write to a doc that
+    // still has it, room requests included.
+    && d.keys().hasOnly(['v', 'rows', 'upNextOrder', 'requestsOrder', 'edition', 'createdBy', 'listed', 'blurb', 'requestsOpen', 'requestsOpensAt', 'requestsClosesAt', 'votes', 'createdAt', 'updatedAt'])
     && d.v == 1
     && d.rows is map
+    // Far above any real night, and below Firestore's 1 MiB per document (#154).
+    && d.rows.size() <= 300
     && d.upNextOrder is list
     && d.requestsOrder is list
     && d.createdAt is timestamp
     && d.updatedAt is timestamp
     // Optional fields are checked only when present: on update this is the
     // merged doc, and legacy sessions lack them.
-    && (!('name' in d) || (d.name is string && d.name.size() <= 80))
     && (!('createdBy' in d) || (d.createdBy is string && d.createdBy.size() <= 60))
     && (!('listed' in d) || d.listed is bool)
-    // A view, not a permission: `rows` is unvalidated and the room can write.
+    && (!('blurb' in d) || (d.blurb is string && d.blurb.size() <= 160))
     && (!('requestsOpen' in d) || d.requestsOpen is bool)
     // Unbounded: a bogus window only breaks this one session.
     && (!('requestsOpensAt' in d) || d.requestsOpensAt is timestamp)
     && (!('requestsClosesAt' in d) || d.requestsClosesAt is timestamp)
     // Top-level so concurrent votes merge: a `rows.<uid>` write replaces the
     // whole row. One vote per person is a client-side honour rule.
-    && (!('votes' in d) || d.votes is map)
-    && (!('expiresAt' in d) || d.expiresAt is timestamp);
+    && (!('votes' in d) || d.votes is map);
   // `edition` (map | null) is validated client-side.
 }
 
@@ -146,10 +203,11 @@ function isValidSession(id) {
 function isValidIndexEntry(id) {
   let d = request.resource.data;
   return id.matches('^[a-z]+-[a-z]+$')
-    && d.keys().hasOnly(['v', 'createdBy', 'createdAt'])
+    && d.keys().hasOnly(['v', 'createdBy', 'createdAt', 'blurb'])
     && d.v == 1
     && d.createdBy is string
     && d.createdBy.size() <= 60
+    && (!('blurb' in d) || (d.blurb is string && d.blurb.size() <= 160))
     // Future nights are fine (prepping next week); the cap stops a bogus row
     // pinning itself to the top of the list for years.
     && d.createdAt is timestamp

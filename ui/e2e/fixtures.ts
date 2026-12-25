@@ -11,8 +11,11 @@ const PROJECT = firebaseConfig.projectId;
 export const ORGANISER_KEY = "0123456789abcdef0123456789abcdef";
 
 interface Fixtures {
-  /** A new device (own context, localStorage and client id), registered as an organiser unless `room`. */
-  phone: (options?: { room?: boolean }) => Promise<Page>;
+  /**
+   * A new device (own context, localStorage and client id), registered as an
+   * organiser unless `room`. `twoLists` keeps Up next and Requests apart (dev tools).
+   */
+  phone: (options?: { room?: boolean; twoLists?: boolean }) => Promise<Page>;
   parseRows: { current: ParseRows };
   /** Console errors a test expects (a stubbed server error logs one). */
   allowConsole: RegExp[];
@@ -26,8 +29,7 @@ async function clearFirestore() {
   if (!res.ok) throw new Error(`Couldn't clear the Firestore emulator (${res.status})`);
 }
 
-// Proof a push landed, for tests that must not act inside sync's push debounce
-// (#153). "Bearer owner" is the emulator-only rules bypass.
+// Proof a push landed. "Bearer owner" is the emulator-only rules bypass.
 export async function storedRowCount(sessionId: string): Promise<number> {
   const res = await fetch(
     `${EMULATOR}/v1/projects/${PROJECT}/databases/(default)/documents/sessions/${sessionId}`,
@@ -40,7 +42,54 @@ export async function storedRowCount(sessionId: string): Promise<number> {
   return Object.keys(doc.fields?.rows?.mapValue?.fields ?? {}).length;
 }
 
+type Value = { stringValue?: string; booleanValue?: boolean; mapValue?: { fields?: Fields } };
+type Fields = Record<string, Value & { arrayValue?: { values?: Value[] } }>;
+
+/** Each stored list's unplayed, unbinned songs by matched title, in order. */
+export async function storedLists(
+  sessionId: string,
+): Promise<{ upNext: string[]; requests: string[] }> {
+  const res = await fetch(
+    `${EMULATOR}/v1/projects/${PROJECT}/databases/(default)/documents/sessions/${sessionId}`,
+    { headers: { Authorization: "Bearer owner" } },
+  );
+  const fields: Fields = res.ok ? ((await res.json()) as { fields: Fields }).fields : {};
+  const rows = fields.rows?.mapValue?.fields ?? {};
+  const titles = (order: string) =>
+    (fields[order]?.arrayValue?.values ?? [])
+      .map((uid) => rows[uid.stringValue ?? ""]?.mapValue?.fields ?? {})
+      .filter((row) => !row.played?.booleanValue && !row.binned?.booleanValue)
+      .map((row) => row.match?.mapValue?.fields?.title?.stringValue ?? "");
+  return { upNext: titles("upNextOrder"), requests: titles("requestsOrder") };
+}
+
 const DOCS = `${EMULATOR}/v1/projects/${PROJECT}/databases/(default)/documents`;
+
+/** An unlisted night, so it doesn't stop New session. `extra` fields go in as REST values. */
+export async function seedSession(id: string, extra: Record<string, unknown> = {}): Promise<void> {
+  const now = { timestampValue: new Date().toISOString() };
+  const empty = { arrayValue: {} };
+  const res = await fetch(`${DOCS}/sessions?documentId=${id}`, {
+    method: "POST",
+    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fields: {
+        v: { integerValue: "1" },
+        rows: { mapValue: {} },
+        upNextOrder: empty,
+        requestsOrder: empty,
+        edition: { nullValue: null },
+        createdBy: { stringValue: "Alex" },
+        listed: { booleanValue: false },
+        votes: { mapValue: {} },
+        createdAt: now,
+        updatedAt: now,
+        ...extra,
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`Couldn't seed the session (${res.status})`);
+}
 
 export async function setOrganiserKey(key: string): Promise<void> {
   const res = await fetch(`${DOCS}/clubConfig/organiserKey`, {
@@ -94,7 +143,7 @@ export const test = base.extend<Fixtures>({
     const contexts: BrowserContext[] = [];
     const errors: string[] = [];
     await setOrganiserKey(ORGANISER_KEY);
-    await use(async ({ room = false } = {}) => {
+    await use(async ({ room = false, twoLists = false } = {}) => {
       const label = `phone ${contexts.length + 1}`;
       // browser.newContext() picks up the project's `use` (viewport, touch).
       const context = await browser.newContext();
@@ -114,6 +163,17 @@ export const test = base.extend<Fixtures>({
         errors.push(`${label}: ${msg.text()}${where ? ` (${where})` : ""}`);
       });
       context.on("weberror", (err) => errors.push(`${label}: ${err.error().message}`));
+      if (twoLists) {
+        // Runs in every frame; about:blank has no localStorage, only the app does.
+        await context.addInitScript(() => {
+          if (location.origin === "null") return;
+          const saved = JSON.parse(localStorage.getItem("setlister.devTools.v1") || "{}");
+          localStorage.setItem(
+            "setlister.devTools.v1",
+            JSON.stringify({ ...saved, twoLists: true }),
+          );
+        });
+      }
       const page = await context.newPage();
       if (!room) await registerOrganiser(page);
       return page;

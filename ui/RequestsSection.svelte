@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import RowCard, { type RowActions } from "./Row.svelte";
+  import { workingRequests } from "./gig-state.js";
   import { lists, rowVote } from "./lists.svelte.js";
   import { night } from "./night.svelte.js";
   import { notices } from "./notices.svelte.js";
@@ -10,77 +11,84 @@
     actions,
     onAddTune,
     onSnap,
+    onRequestLink,
+    snapDisabled,
   }: {
     actions: RowActions;
     onAddTune: () => void;
     onSnap: () => void;
+    onRequestLink: () => void;
+    snapDisabled: boolean;
   } = $props();
 
-  const visible = $derived(night.requests.filter((e) => !e.binned));
+  const visible = $derived(workingRequests(night.requests));
   const sorted = $derived(sortForDisplay(visible, night.votes));
 
-  // The room has no camera, and a closed link has no way in to point at.
+  // The room has no camera, and a locked bar has no add to point at.
   const emptyText = $derived(
-    lists.room
-      ? lists.roomOpen
-        ? "No requests yet. Be the first: tap Request a tune."
-        : "No requests yet."
-      : "No requests yet. Snap the board, or add one above.",
+    lists.room || lists.addLocked
+      ? "No requests yet."
+      : "No requests yet. Add a tune or snap the board.",
   );
 </script>
 
+<!-- One queue shows these rows at the end of Up next; the add bar and notes
+     stay here. -->
 <section id="requests">
-  <h2 class="eyebrow">
-    Requests <span id="requests-count" class="count" hidden={visible.length === 0}>
-      · {visible.length}
-    </span>
-  </h2>
-  <!-- A closed room can't vote, so no hint about thumbs. -->
-  <p
-    id="requests-hint"
-    class="list-hint"
-    hidden={visible.length === 0 || (lists.room && !lists.roomOpen)}
-  >
-    {lists.room
-      ? "Thumbs up the ones you want to hear."
-      : "Most wanted first. Move one up when it's time."}
-  </p>
-  <!-- At the top of the pool so a shouted request goes in without scrolling. -->
-  <div id="manual-add" class="manual-add">
-    <button type="button" class="songbook-trigger btn btn-primary btn-lg" onclick={onAddTune}>
-      <Icon name="add" /><span class="btn-label">Add a tune</span>
-    </button>
-    <!-- A button, not a <label> for the file input, so keyboards and switch
-         access can use it. -->
-    <button
-      id="camera-button"
-      class="camera-button btn btn-soft btn-lg"
-      type="button"
-      onclick={onSnap}
-    >
-      <Icon name="camera" /><span class="btn-label">Snap the board</span>
-    </button>
+  {#if !lists.queue}
+    <h2 class="eyebrow">
+      Requests <span id="requests-count" class="count" hidden={visible.length === 0}>
+        · {visible.length}
+      </span>
+    </h2>
+  {/if}
+  <!-- Pinned to the bottom of the screen (style.css), so a request goes in
+       from anywhere in the lists. -->
+  <div id="manual-add" class={["manual-add", lists.addLocked && "locked", lists.room && "solo"]}>
+    {#if lists.roomShutNote}
+      <p id="requests-closed-note" class="add-locked-note">{lists.roomShutNote}</p>
+    {:else if lists.room}
+      <button type="button" class="songbook-trigger btn btn-primary btn-lg" onclick={onAddTune}>
+        <Icon name="add" /><span class="btn-label">Request a tune</span>
+      </button>
+    {:else if lists.addLocked}
+      <p id="add-locked-note" class="add-locked-note">{lists.addLockedNote}</p>
+      <button id="add-locked-schedule" class="btn btn-soft" type="button" onclick={onRequestLink}>
+        Schedule<Icon name="forward" />
+      </button>
+    {:else}
+      <button type="button" class="songbook-trigger btn btn-primary btn-lg" onclick={onAddTune}>
+        <Icon name="add" /><span class="btn-label">Add a tune</span>
+      </button>
+      <!-- A button, not a <label> for the file input, so keyboards and switch
+           access can use it. -->
+      <button
+        id="camera-button"
+        class="camera-button btn btn-soft btn-lg"
+        type="button"
+        disabled={snapDisabled}
+        onclick={onSnap}
+      >
+        <Icon name="camera" /><span class="btn-label">Snap the board</span>
+      </button>
+    {/if}
   </div>
-  <!-- Shown by mode CSS only, not `hidden`, so a room device loading a closed
-       session never flashes a control it can't use. -->
-  <p id="requests-closed-note" class="requests-closed-note note">
-    Requests are closed here for tonight. Pop your tune on the whiteboard of wishes instead.
-  </p>
-  <p id="requests-opening-soon-note" class="requests-opening-soon-note note">
-    {lists.openingSoon}
-  </p>
   <p
     id="add-feedback"
-    class="flash-note callout"
+    class={["flash-note", notices.requests.tone === "error" ? "error" : "callout"]}
     aria-live="polite"
     hidden={!notices.requests.text}
   >
-    {notices.requests.text}
+    {#if notices.requests.tone === "error"}<Icon name="error" />{/if}<span>
+      {notices.requests.text}
+    </span>
   </p>
-  <ul id="requests-rows">
-    {#each sorted as row (row.uid)}
-      <RowCard {row} context={lists.room ? "room" : "requests"} {actions} vote={rowVote(row)} />
-    {/each}
-  </ul>
-  <p id="requests-empty" class="note" hidden={visible.length > 0}>{emptyText}</p>
+  {#if !lists.queue}
+    <ul id="requests-rows">
+      {#each sorted as row (row.uid)}
+        <RowCard {row} context={lists.room ? "room" : "requests"} {actions} vote={rowVote(row)} />
+      {/each}
+    </ul>
+    <p id="requests-empty" class="note" hidden={visible.length > 0}>{emptyText}</p>
+  {/if}
 </section>

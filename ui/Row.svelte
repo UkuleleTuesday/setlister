@@ -5,10 +5,11 @@
   export type RowContext =
     | "upnext"
     | "requests"
+    /** One queue (#277): Up next with no Requests to move to. */
+    | "queue"
     | "played"
     /** A past night's played list, in edit mode: reorderable. */
     | "played-edit"
-    | "bin"
     | "room"
     | "room-upnext"
     | "room-played"
@@ -17,7 +18,8 @@
 
   export interface RowActions {
     togglePlayed: (uid: string) => void;
-    toggleBinned: (uid: string) => void;
+    /** Asks first: binning deletes the row for everyone. */
+    bin: (uid: string) => void;
     promote: (uid: string) => void;
     demote: (uid: string) => void;
     vote: (uid: string) => void;
@@ -35,9 +37,9 @@
   import { on } from "svelte/events";
   import Icon from "./Icon.svelte";
   import { stateTime } from "./gig-state.js";
+  import { provenance } from "./row-shape.js";
   import { sessionTimeLabel } from "./session-index.js";
   import type { Row } from "./types.js";
-  import { sourceLabel } from "./view-mode.js";
 
   let {
     row,
@@ -65,7 +67,8 @@
   // ...and this share of the card's width to commit.
   const COMMIT = 0.35;
 
-  const swipeable = $derived(context === "upnext" || context === "requests");
+  const swipeable = $derived(context === "upnext" || context === "requests" || context === "queue");
+  const reorderable = $derived(context === "upnext" || context === "queue");
 
   let li: HTMLLIElement | undefined = $state();
   let handle: HTMLButtonElement | undefined = $state();
@@ -76,23 +79,14 @@
     swipeDx === null || !li ? null : Math.min(1, Math.abs(swipeDx) / (COMMIT * li.clientWidth)),
   );
 
-  // The page badge leads this line: beside the title it would squeeze the tools.
+  const title = $derived(row.match ? row.match.title : `“${row.raw_title}”`);
+
   const metaText = $derived.by(() => {
     const parts: string[] = [];
-    if (row.addedBy) parts.push(`Added by ${row.addedBy}`);
-    if (row.source !== "manual") parts.push(sourceLabel(row.source));
-    else if (!row.addedBy) parts.push("added manually");
-    if (row.match) {
-      if (row.raw_title && row.raw_title !== row.match.display) {
-        parts.push(`wrote “${row.raw_title}”`);
-      }
-      if (row.raw_page && row.raw_page !== row.match.page) {
-        parts.push(`board says p.${row.raw_page}`);
-      }
-    } else {
-      // The working lists have no status stripe, so say it in words.
-      parts.push("not in the songbook");
-    }
+    if (row.match?.artist) parts.push(row.match.artist);
+    parts.push(provenance(row));
+    // The working lists have no status stripe, so say it in words.
+    if (!row.match) parts.push("not in the songbook");
     if (row.notes) parts.push(row.notes);
     if (row.crossed_out) parts.push("crossed out");
     // Rows marked before times were recorded show none.
@@ -101,12 +95,9 @@
         ? stateTime(row.playedAt)
         : null;
     if (playedAt) parts.push(`played ${sessionTimeLabel(playedAt)}`);
-    const binnedAt = context === "bin" ? stateTime(row.binnedAt) : null;
-    if (binnedAt) parts.push(`binned ${sessionTimeLabel(binnedAt)}`);
     const text = parts.join(" · ");
     return text.charAt(0).toUpperCase() + text.slice(1);
   });
-  const showMeta = $derived(metaText !== "" || Boolean(row.match));
 
   // "+1 · 2" doesn't say what it counts, so the aria-label does.
   const voteLabel = $derived.by(() => {
@@ -162,7 +153,7 @@
           else actions.togglePlayed(row.uid);
         } else if (dx <= -commit) {
           if (context === "upnext") actions.demote(row.uid);
-          else actions.toggleBinned(row.uid);
+          else actions.bin(row.uid);
         }
         // A committed row leaves this list; otherwise it animates back.
         swipeDx = null;
@@ -190,8 +181,8 @@
 
       const offs = [
         on(document, "pointermove", onMove),
-        // Settle before finish(), so the local change is committed and pushed
-        // before any held remote snapshot applies: the two then converge.
+        // Settle before finish(), so a held snapshot applies on top of the
+        // local change rather than under it (sync.ts applyRemote).
         on(document, "pointerup", (e) => {
           if (engaged) settle(e.clientX - startX);
           finish?.();
@@ -219,9 +210,7 @@
   bind:this={li}
   class={["row-card", row.status]}
   class:crossed={row.crossed_out}
-  class:removed={row.removed}
   class:played={row.played}
-  class:binned={row.binned}
   class:swipeable
   class:swiping={tracking}
   class:swipe-right={swipeDx !== null && swipeDx > 0}
@@ -244,11 +233,11 @@
   {/if}
   <div
     class="row-body compact"
-    class:has-handle={context === "upnext"}
+    class:has-handle={reorderable}
     style:transform={swipeDx === null ? undefined : `translateX(${swipeDx}px)`}
     style:transition={tracking ? "none" : undefined}
   >
-    {#if context === "upnext"}
+    {#if reorderable}
       <button
         bind:this={handle}
         class="drag-handle"
@@ -260,17 +249,18 @@
         <Icon name="drag" />
       </button>
     {/if}
+    <!-- Real text, so assistive tech reads "Page 9" too. -->
+    <span class="date-tile page-tile">
+      <span class="date-tile-weekday">Page</span><span class="date-tile-day">
+        {row.match ? row.match.page : "?"}
+      </span>
+    </span>
     <div class="row-main">
-      <!-- Real text, so assistive tech reads it too. -->
       {#if isNext}<span class="next-tag">Next</span>{/if}
       <div class="row-top">
-        <span class="match-title">{row.match ? row.match.display : `“${row.raw_title}”`}</span>
+        <span class="match-title">{title}</span>
       </div>
-      {#if showMeta}
-        <div class="row-meta">
-          {#if row.match}<span class="page-badge">p.{row.match.page}</span>{/if}{metaText}
-        </div>
-      {/if}
+      {#if metaText}<div class="row-meta">{metaText}</div>{/if}
     </div>
     <div class="row-tools">
       <!-- Up next is deliberately not re-sorted by votes: the set plays from
@@ -285,11 +275,9 @@
           aria-label={voteLabel}
           onclick={() => actions.vote(row.uid)}
         >
-          <Icon name="want" /><span>
-            {vote.mine ? "You" : "+1"}
-          </span>{#if vote.mine ? vote.count > 1 : vote.count > 0}<span class="vote-count">
-              · {vote.count}
-            </span>{/if}
+          <!-- Compact, so the page tile and the title fit beside it; the
+               fill says whether you're in, the label says the rest. -->
+          <Icon name="want" />{#if vote.count > 0}<span class="vote-count">{vote.count}</span>{/if}
         </button>
       {/if}
       {#if context === "upnext"}
@@ -307,15 +295,6 @@
           onclick={() => actions.promote(row.uid)}
         >
           <Icon name="promote" />
-        </button>
-      {:else if context === "bin"}
-        <button
-          type="button"
-          title="Un-bin"
-          aria-label="Un-bin"
-          onclick={() => actions.toggleBinned(row.uid)}
-        >
-          <Icon name="restore" />
         </button>
       {:else if context === "played-edit"}
         <button
@@ -347,26 +326,18 @@
           <Icon name="restore" />
         </button>
       {/if}
-      {#if context === "upnext"}
+      {#if reorderable}
         <button
           type="button"
-          class={["check-button", { active: row.played }]}
-          title={row.played ? "Mark not played" : "Mark played"}
-          aria-label={row.played ? "Mark not played" : "Mark played"}
-          aria-pressed={row.played ? "true" : "false"}
+          title="Mark played"
+          aria-label="Mark played"
           onclick={() => actions.togglePlayed(row.uid)}
         >
           <Icon name="played" />
         </button>
-      {:else if context === "requests"}
-        <button
-          type="button"
-          class={["bin-button", { active: row.binned }]}
-          title={row.binned ? "Un-bin" : "Bin"}
-          aria-label={row.binned ? "Un-bin" : "Bin"}
-          aria-pressed={row.binned ? "true" : "false"}
-          onclick={() => actions.toggleBinned(row.uid)}
-        >
+      {/if}
+      {#if context === "requests" || context === "queue"}
+        <button type="button" title="Bin" aria-label="Bin" onclick={() => actions.bin(row.uid)}>
           <Icon name="bin" />
         </button>
       {/if}

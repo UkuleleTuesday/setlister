@@ -5,14 +5,19 @@ import {
   defaultWindowLabel,
   effectiveRequestsOpen,
   fromDateTimeInputValue,
+  homeStatusText,
   isWithinWindow,
   linkState,
+  linkStateText,
   minutesUntilOpen,
   openingSoonLabel,
   openingSoonNote,
-  requestNote,
+  organiserLockedNote,
+  requestsClosedNote,
   resolveWindow,
-  roomWindowText,
+  roomNote,
+  scheduleLabel,
+  switchHelp,
   toDateTimeInputValue,
   windowChipText,
   windowStatus,
@@ -21,8 +26,8 @@ import {
 const at = (y: number, m: number, d: number, h = 20, min = 0) => new Date(y, m, d, h, min);
 
 describe("defaultOpensAt", () => {
-  it("is exactly 30 minutes before the session's start", () => {
-    expect(defaultOpensAt(at(2026, 7, 4, 20, 0))).toEqual(at(2026, 7, 4, 19, 30));
+  it("is exactly 2 hours before the session's start", () => {
+    expect(defaultOpensAt(at(2026, 7, 4, 20, 0))).toEqual(at(2026, 7, 4, 18, 0));
   });
 });
 
@@ -35,8 +40,12 @@ describe("defaultClosesAt", () => {
     expect(defaultClosesAt(at(2026, 7, 4, 23, 47))).toEqual(at(2026, 7, 5, 4, 0));
   });
 
-  it("falls back too when the 30-minute lead would open it at or after 22:30", () => {
-    expect(defaultClosesAt(at(2026, 7, 4, 23, 0))).toEqual(at(2026, 7, 5, 4, 0));
+  it("falls back too for a session starting at 22:30", () => {
+    expect(defaultClosesAt(at(2026, 7, 4, 22, 30))).toEqual(at(2026, 7, 5, 4, 0));
+  });
+
+  it("keeps 22:30 for a session starting just before it", () => {
+    expect(defaultClosesAt(at(2026, 7, 4, 22, 0))).toEqual(at(2026, 7, 4, 22, 30));
   });
 
   it("attributes a session created just after midnight to the PREVIOUS night", () => {
@@ -245,50 +254,196 @@ describe("datetime-local input helpers", () => {
   });
 });
 
+describe("requestsClosedNote", () => {
+  const opens = at(2026, 11, 8, 19, 30);
+  const later = { state: "later" as const, at: opens };
+  const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+
+  it("says when requests open, not that the night is over", () => {
+    expect(requestsClosedNote(later, at(2026, 11, 8, 12))).toBe(`Requests open at ${time(opens)}.`);
+    expect(requestsClosedNote(later, at(2026, 11, 7, 12))).toBe(
+      `Requests open tomorrow at ${time(opens)}.`,
+    );
+    const weekday = opens.toLocaleDateString(undefined, { weekday: "long" });
+    expect(requestsClosedNote(later, at(2026, 11, 5, 12))).toBe(
+      `Requests open ${weekday} at ${time(opens)}.`,
+    );
+    const date = opens.toLocaleDateString(undefined, { day: "numeric", month: "long" });
+    expect(requestsClosedNote(later, at(2026, 10, 27, 12))).toBe(
+      `Requests open on ${date} at ${time(opens)}.`,
+    );
+  });
+
+  it("keeps the whiteboard line once requests are shut for the night", () => {
+    const closed = { state: "closed" as const, at: null };
+    expect(requestsClosedNote(closed, at(2026, 11, 8, 23))).toMatch(
+      /^Requests are closed here for tonight\./,
+    );
+  });
+});
+
 describe("linkState and its wording", () => {
   // Auto window: 19:30 to 22:30.
   const created = at(2026, 7, 4, 20);
   const auto = { requestsOpen: null, requestsOpensAt: null, requestsClosesAt: null };
 
   it("follows the window in auto mode", () => {
-    const link = linkState(auto, created, at(2026, 7, 4, 21));
+    const now = at(2026, 7, 4, 21);
+    const link = linkState(auto, created, now);
     expect(link.open).toBe(true);
     expect(link.soonMinutes).toBeNull();
     expect(link.status.state).toBe("open");
-    expect(windowChipText(link.status)).toMatch(/^Request link open until /);
-    expect(roomWindowText(link.status)).toMatch(/^Requests open until /);
-    expect(requestNote(null, link)).toMatch(/^Auto: taking requests until /);
+    expect(windowChipText(link.status, now)).toMatch(/^Request link open until /);
+    expect(linkStateText(link.status, now)).toMatch(/^Open until /);
+    expect(homeStatusText(link.status, now)).toMatch(/^Requests open until /);
+    expect(switchHelp(null, link, now)).toMatch(/^On schedule, closes at /);
+    expect(roomNote(link.open)).toMatch(/^People on the link can add tunes/);
   });
 
   it("counts down only in auto mode, inside the notice period", () => {
-    const soon = linkState(auto, created, at(2026, 7, 4, 19, 18));
+    const now = at(2026, 7, 4, 17, 48);
+    const soon = linkState(auto, created, now);
     expect(soon.open).toBe(false);
     expect(soon.soonMinutes).toBe(12);
     expect(soon.status.state).toBe("later");
-    expect(windowChipText(soon.status)).toMatch(/^Request link opens at /);
-    expect(requestNote(null, soon)).toMatch(/^Auto: not open yet, opens at /);
+    expect(windowChipText(soon.status, now)).toMatch(/^Request link opens at\s/);
+    expect(linkStateText(soon.status, now)).toMatch(/^Opens at\s/);
+    expect(switchHelp(null, soon, now)).toMatch(/^On schedule, opens at\s/);
+    expect(roomNote(soon.open)).toMatch(/^View only:/);
     expect(openingSoonNote(12)).toBe(
       "Requests open in 12 minutes. Pop your tune on the whiteboard of wishes for now.",
     );
-    const forced = linkState({ ...auto, requestsOpen: false }, created, at(2026, 7, 4, 19, 18));
+    const forced = linkState({ ...auto, requestsOpen: false }, created, at(2026, 7, 4, 17, 48));
     expect(forced.soonMinutes).toBeNull();
   });
 
   it("lets a forced mode win, with fixed wording", () => {
     const closed = linkState({ ...auto, requestsOpen: false }, created, at(2026, 7, 4, 21));
     expect(closed.open).toBe(false);
-    expect(windowChipText(closed.status)).toBe("Request link is view only");
-    expect(requestNote(false, closed)).toMatch(/^View only:/);
+    expect(windowChipText(closed.status, created)).toBe("Request link is view only");
+    expect(linkStateText(closed.status, created)).toBe("View only");
+    expect(switchHelp(false, closed, created)).toBe("Set by hand");
     const open = linkState({ ...auto, requestsOpen: true }, created, at(2026, 7, 5, 6));
     expect(open.open).toBe(true);
-    expect(windowChipText(open.status)).toBe("Request link open");
-    expect(roomWindowText(open.status)).toBe("Requests open");
-    expect(requestNote(true, open)).toMatch(/^The request link is a view for the room/);
+    expect(windowChipText(open.status, created)).toBe("Request link open");
+    expect(homeStatusText(open.status, created)).toBe("Requests open");
+    expect(switchHelp(true, open, created)).toBe("Set by hand");
   });
 
   it("reads a session with no date yet as open, with no window", () => {
     const link = linkState(auto, null, at(2026, 7, 4, 21));
     expect(link).toMatchObject({ open: true, window: null, soonMinutes: null });
-    expect(requestNote(null, link)).toMatch(/^The request link is a view for the room/);
+    expect(switchHelp(null, link, created)).toBe("On schedule");
+    expect(scheduleLabel(link.window, created)).toBe("");
+  });
+
+  it("names the day when the link opens on another one (#241)", () => {
+    const opens = at(2026, 7, 4, 18, 0);
+    const time = opens.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    const weekday = opens.toLocaleDateString(undefined, { weekday: "short" });
+    const date = opens.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    const cases: [Date, string][] = [
+      [at(2026, 7, 4, 12), `at ${time}`],
+      [at(2026, 7, 3, 12), `${weekday} at ${time}`],
+      [at(2026, 7, 1, 12), `${weekday} at ${time}`],
+      [at(2026, 6, 20, 12), `${date} at ${time}`],
+    ];
+    // The time travels with "at" in non-breaking spaces.
+    const plain = (text: string) => text.replace(/\u00a0/g, " ");
+    for (const [now, when] of cases) {
+      const link = linkState(auto, created, now);
+      expect(plain(windowChipText(link.status, now))).toBe(`Request link opens ${when}`);
+      expect(plain(linkStateText(link.status, now))).toBe(`Opens ${when}`);
+      expect(plain(switchHelp(null, link, now))).toBe(`On schedule, opens ${when}`);
+    }
+    expect(
+      windowChipText(linkState(auto, created, at(2026, 7, 1, 12)).status, at(2026, 7, 1, 12)),
+    ).toMatch(/at\u00a0\S+/);
+    expect(
+      scheduleLabel(linkState(auto, created, at(2026, 7, 1, 12)).window, at(2026, 7, 1, 12)),
+    ).toMatch(new RegExp(`^${weekday}, `));
+  });
+
+  it("says when the schedule closed the link, and spells the schedule out", () => {
+    const after = linkState(auto, created, at(2026, 7, 4, 23));
+    expect(after.open).toBe(false);
+    expect(switchHelp(null, after, created)).toMatch(/^On schedule, closed at /);
+    expect(scheduleLabel(after.window, created)).toMatch(/^\S+ \S+ to /);
+  });
+});
+
+describe("organisers on the schedule", () => {
+  // Auto window: 18:00 to 22:30.
+  const created = at(2026, 7, 4, 20);
+  const auto = { requestsOpen: null, requestsOpensAt: null, requestsClosesAt: null };
+  const organiserOpen = (meta: Partial<Parameters<typeof linkState>[0]>, now: Date) =>
+    linkState({ ...auto, ...meta }, created, now).organiserOpen;
+
+  it("can add once requests open, and after they close, to fix the night", () => {
+    expect(organiserOpen({}, at(2026, 7, 4, 17, 59))).toBe(false);
+    expect(organiserOpen({}, at(2026, 7, 4, 18))).toBe(true);
+    expect(organiserOpen({}, at(2026, 7, 4, 22, 30))).toBe(true);
+    expect(organiserOpen({}, at(2026, 7, 5, 3, 59))).toBe(true);
+  });
+
+  it("keeps adding through View only, since the whiteboard carries on", () => {
+    expect(organiserOpen({ requestsOpen: false }, at(2026, 7, 4, 21))).toBe(true);
+    expect(organiserOpen({ requestsOpen: false }, at(2026, 7, 4, 23))).toBe(true);
+    expect(organiserOpen({ requestsOpen: false }, at(2026, 7, 4, 17))).toBe(false);
+  });
+
+  it("can add whenever the link is forced open", () => {
+    expect(organiserOpen({ requestsOpen: true }, at(2026, 7, 1, 12))).toBe(true);
+  });
+
+  it("follows a moved opening", () => {
+    const meta = { requestsOpensAt: at(2026, 7, 4, 19) };
+    expect(organiserOpen(meta, at(2026, 7, 4, 18, 30))).toBe(false);
+    expect(organiserOpen(meta, at(2026, 7, 4, 19))).toBe(true);
+  });
+
+  it("can add a session with no date yet", () => {
+    expect(linkState(auto, null, at(2026, 7, 4, 12)).organiserOpen).toBe(true);
+  });
+
+  it("says when adding opens, and nothing once it has", () => {
+    const win = resolveWindow({ sessionCreatedAt: created });
+    expect(organiserLockedNote(win, at(2026, 7, 4, 12))).toMatch(
+      /^Adding opens with requests at\s.+\.$/,
+    );
+    expect(organiserLockedNote(win, at(2026, 7, 2, 12))).toMatch(
+      /^Adding opens with requests \S+ at\s.+\.$/,
+    );
+    expect(organiserLockedNote(win, at(2026, 7, 4, 23))).toBe("");
+  });
+});
+
+describe("homeStatusText", () => {
+  const now = at(2026, 7, 4, 18, 0);
+
+  it("says until when requests stay open", () => {
+    expect(homeStatusText({ state: "open", at: at(2026, 7, 4, 22, 30) }, now)).toMatch(
+      /^Requests open until \S/,
+    );
+  });
+
+  it("says plainly open when nothing closes it", () => {
+    expect(homeStatusText({ state: "open", at: null }, now)).toBe("Requests open");
+  });
+
+  it("says the time when they open later tonight", () => {
+    expect(homeStatusText({ state: "later", at: at(2026, 7, 4, 19, 30) }, now)).toMatch(
+      /^Requests open at\s/,
+    );
+  });
+
+  it("names the day when they open on another one", () => {
+    const text = homeStatusText({ state: "later", at: at(2026, 7, 6, 19, 30) }, now);
+    expect(text).toMatch(/^Requests open \S+ at\s/);
+    expect(text).not.toMatch(/^Requests open at/);
+  });
+
+  it("says closed otherwise", () => {
+    expect(homeStatusText({ state: "closed", at: null }, now)).toBe("Requests closed");
   });
 });

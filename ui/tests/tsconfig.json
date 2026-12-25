@@ -6,5 +6,5 @@
   "compilerOptions": {
     "types": ["node", "svelte"]
   },
-  "include": ["**/*.ts"]
+  "include": ["**/*.ts", "../vite-env.d.ts"]
 }

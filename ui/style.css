@@ -4,14 +4,19 @@
 /* Design tokens. Full guide: DESIGN.md. Use a token, never a raw value; add a
    token here (and to DESIGN.md) before inventing a new one. */
 :root {
-  /* Brand */
+  /* Brand. --accent fills big surfaces, --accent-control small ones (a voted
+     pill, a switch, a badge), --accent-text is the accent as text. One value
+     in light; dark splits them, as deep purple text fails on a dark card. */
   --accent: #4a148c;
   --accent-bright: #5e1ca9;
+  --accent-control: #4a148c;
+  --accent-text: #4a148c;
   --accent-soft: #ede7f6;
   --accent-fill: linear-gradient(160deg, var(--accent-bright), var(--accent) 70%);
   --on-accent: #fff;
   --on-accent-muted: rgba(255, 255, 255, 0.8);
   --on-accent-divider: rgba(255, 255, 255, 0.2);
+  --on-accent-confirmed: #e7f2e7;
 
   /* Surfaces */
   --bg: #faf7f2;
@@ -35,6 +40,10 @@
   --conflict: #c62828;
   --conflict-soft: #fbe4e4;
   --unmatched: #616161;
+  /* Text on a --confirmed or --conflict fill: those go light in dark. */
+  --on-status: #fff;
+  --confirmed-tint: rgba(46, 125, 50, 0.18);
+  --conflict-tint: rgba(198, 40, 40, 0.14);
 
   /* Type */
   --font-sans: system-ui, -apple-system, sans-serif;
@@ -80,9 +89,13 @@
   --shadow-cta: 0 2px 8px rgba(74, 20, 140, 0.25);
   --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.15);
   --shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.3);
+  /* A row being dragged. No ring in dark: some rows already have a border. */
+  --shadow-lifted: 0 8px 32px rgba(0, 0, 0, 0.3);
+  --aside-edge: none;
 
   /* Layers */
   --z-lifted: 5;
+  --z-bar: 8;
   --z-popover: 10;
   --z-menu: 20;
   --z-sheet: 30;
@@ -97,13 +110,76 @@
   --tap-min: 44px;
   --pressed-opacity: 0.85;
   --disabled-opacity: 0.45;
-  --focus-ring: 2px solid var(--accent);
+  --focus-ring: 2px solid var(--accent-text);
+  --press: rgba(0, 0, 0, 0.06);
+  /* A switch's off track: 3:1 against the card, and behind a white knob. */
+  --control-off: #6b6b6b;
 
-  color-scheme: light;
+  /* Layout */
+  --page-max: 560px;
+  --control-size: 2.4rem;
+
+  color-scheme: light dark;
+}
+
+/* Dark: the same tokens, new values. Only tokens go here, never components.
+   Text and --accent-text pass AA on --bg and --card; small fills and the off
+   switch are 3:1. Shadows barely show on dark, so the card, raised and modal
+   ones carry a 1px ring. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #4f1aa3;
+    --accent-bright: #6a2fc4;
+    --accent-control: #7e52d9;
+    --accent-text: #c6a6ff;
+    --accent-soft: #2e2140;
+
+    --bg: #16131b;
+    --card: #221d28;
+    /* Darker than --bg, so tiles still read as recessed. */
+    --surface-sunken: #100d14;
+    --border: #3d3545;
+    --divider: #2e2834;
+    --scrim: rgba(0, 0, 0, 0.6);
+    --scrim-strong: rgba(0, 0, 0, 0.9);
+
+    --text: #ece7f1;
+    --text-secondary: #c4bdcb;
+    --muted: #9d95a6;
+
+    --confirmed: #6cc070;
+    --confirmed-strong: #a8dcaa;
+    --confirmed-soft: #1c3320;
+    --review: #ffa048;
+    --conflict: #f25e52;
+    --conflict-soft: #2e1517;
+    --unmatched: #9e9aa3;
+    --on-status: #16131b;
+    --confirmed-tint: rgba(108, 192, 112, 0.22);
+    --conflict-tint: rgba(242, 94, 82, 0.2);
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow-card: 0 0 0 1px var(--border), 0 2px 8px rgba(0, 0, 0, 0.5);
+    --shadow-raised: 0 0 0 1px #5b4583, 0 4px 14px rgba(0, 0, 0, 0.55);
+    --shadow-cta: 0 4px 16px rgba(106, 47, 196, 0.3);
+    --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.6);
+    --shadow-modal: 0 0 0 1px var(--border), 0 12px 40px rgba(0, 0, 0, 0.7);
+    --shadow-lifted: 0 12px 40px rgba(0, 0, 0, 0.7);
+    /* Sunken on --bg nearly vanishes on dark. */
+    --aside-edge: inset 0 0 0 1px var(--border);
+
+    --press: rgba(255, 255, 255, 0.08);
+    --control-off: #6e6678;
+  }
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* Pages that scroll and pages that don't keep the same centre on desktop. */
+html {
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -133,7 +209,7 @@ button:not(:disabled):active {
   outline-offset: 2px;
 }
 
-/* --- Primitives (DESIGN.md has when to use each) ------------------------- */
+/* --- Components (DESIGN.md has when to use each) ------------------------- */
 
 /* Buttons: .btn plus one fill (.btn-primary, .btn-soft) and optionally .btn-lg.
    .link-button is the text-only button. */
@@ -162,8 +238,18 @@ button:not(:disabled):active {
   background: var(--accent-fill);
 }
 .btn-soft {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-soft);
+}
+/* Only a confirm's verb, for work nobody can get back. */
+.btn-danger {
+  color: var(--on-status);
+  background: var(--conflict);
+}
+/* The one action on an --accent-fill surface. */
+.btn-on-accent {
+  color: var(--accent);
+  background: var(--on-accent);
 }
 .btn-lg {
   min-height: 54px;
@@ -181,7 +267,7 @@ button:not(:disabled):active {
   border: none;
   background: none;
   cursor: pointer;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   /* ~44px hit area; the negative margin keeps the layout unchanged. */
@@ -192,8 +278,8 @@ button:not(:disabled):active {
 /* Round, bordered icon-only button on a card surface. */
 .icon-button {
   position: relative;
-  width: 2.4rem;
-  height: 2.4rem;
+  width: var(--control-size);
+  height: var(--control-size);
   padding: 0;
   display: flex;
   align-items: center;
@@ -208,7 +294,7 @@ button:not(:disabled):active {
   box-shadow: var(--shadow-xs);
 }
 .icon-button:disabled {
-  opacity: 0.6;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 
@@ -237,13 +323,44 @@ button:not(:disabled):active {
   color: var(--muted);
 }
 
+/* Corner badge inside a button (which needs position: relative): a count,
+   or with .badge-dot a bare dot. Colour it per use from a status token, and say
+   the same thing in the button's accessible name. */
+.badge {
+  position: absolute;
+  top: calc(-1 * var(--space-2));
+  right: calc(-1 * var(--space-2));
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 var(--space-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-micro);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  color: var(--on-accent);
+  background: var(--accent-control);
+  border: 2px solid var(--bg);
+  border-radius: var(--radius-full);
+  pointer-events: none;
+}
+.badge-dot {
+  top: calc(-1 * var(--space-1));
+  right: calc(-1 * var(--space-1));
+  min-width: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  padding: 0;
+}
+
 /* Anchored panel under a header button. */
 .popover {
   position: absolute;
-  top: 3.4rem;
+  top: calc(100% + var(--space-2));
   z-index: var(--z-popover);
-  max-height: calc(100vh - 4.5rem);
-  max-height: calc(100dvh - 4.5rem);
+  max-height: calc(100vh - 5rem);
+  max-height: calc(100dvh - 5rem);
   overflow-y: auto;
   text-align: left;
   padding: var(--space-5);
@@ -258,9 +375,53 @@ button:not(:disabled):active {
 .callout {
   padding: var(--space-3) var(--space-4);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   border-radius: var(--radius-md);
   font-size: var(--text-md);
+}
+
+/* An end-of-page note that isn't content. Sunken and borderless, so it can't
+   pass for a row card or a confirmation. Margin is per use. */
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--aside-edge);
+}
+.aside-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+.aside-title .icon {
+  flex: none;
+  color: var(--accent-text);
+}
+.aside-text {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+.aside-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-8);
+  margin-top: var(--space-1);
+}
+.aside-actions .btn {
+  width: auto;
+  text-decoration: none;
+}
+/* --accent-soft barely parts from the sunken ground. */
+.aside .btn-soft {
+  background: var(--card);
 }
 
 /* Rows in one card, split by hairlines: for lists you open things from. Lists
@@ -342,6 +503,15 @@ button:not(:disabled):active {
 .settings-group {
   margin: 0 0 var(--space-5);
 }
+.settings-group:last-child {
+  margin-bottom: 0;
+}
+/* After another section, a group gets the same hairline a .disclosure has. */
+.settings-group + .settings-group,
+.disclosure + .settings-group {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--divider);
+}
 .settings-group > .eyebrow {
   margin: 0 0 var(--space-2);
 }
@@ -369,6 +539,12 @@ button:not(:disabled):active {
   min-width: 0;
   font-size: var(--text-md);
 }
+.settings-group .organiser-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+}
 .setting-help {
   margin: var(--space-1) 0 0;
   color: var(--muted);
@@ -377,7 +553,8 @@ button:not(:disabled):active {
 }
 
 /* On/off that applies at once: <input type="checkbox" role="switch">. The
-   off track is --muted, not --border, to keep 3:1 against the card. */
+   knob stays white in both themes, so the tracks are picked for 3:1 against
+   the card and behind it. */
 .switch {
   -webkit-appearance: none;
   appearance: none;
@@ -387,7 +564,7 @@ button:not(:disabled):active {
   height: 1.6rem;
   margin: 0;
   border-radius: var(--radius-full);
-  background: var(--muted);
+  background: var(--control-off);
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease);
 }
@@ -399,12 +576,12 @@ button:not(:disabled):active {
   width: 1.2rem;
   height: 1.2rem;
   border-radius: 50%;
-  background: var(--card);
+  background: var(--on-accent);
   box-shadow: var(--shadow-xs);
   transition: transform var(--duration-fast) var(--ease);
 }
 .switch:checked {
-  background: var(--accent);
+  background: var(--accent-control);
 }
 .switch:checked::before {
   transform: translateX(1.15rem);
@@ -473,93 +650,74 @@ svg.icon.spin {
   display: none !important;
 }
 
-/* Home: a quiet wordmark level with the corner buttons; the night is the hero. */
-header {
-  position: relative;
-  max-width: 560px;
-  margin: 0 auto;
-  padding: max(0.9rem, env(safe-area-inset-top)) max(var(--space-5), env(safe-area-inset-right)) 0
-    max(var(--space-5), env(safe-area-inset-left));
-}
-.club-name {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 1.2;
-}
-header h1 {
-  margin: 0;
-  font-size: var(--text-xl);
-  line-height: 1.2;
-  letter-spacing: var(--tracking-tight);
-}
-/* min-height: at least as tall as the pinned corner buttons, or Share
-   overhangs "All sessions" below a short date. */
-body.in-session header {
-  max-width: none;
-  min-height: calc(max(0.9rem, env(safe-area-inset-top)) + 2.7rem);
+/* Preview builds only (test-data.ts): which data this is, on every view. */
+.test-data-bar {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-2) var(--space-5);
-  text-align: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: max(var(--space-2), env(safe-area-inset-top))
+    max(var(--space-5), env(safe-area-inset-right)) var(--space-2)
+    max(var(--space-5), env(safe-area-inset-left));
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border: none;
+  cursor: pointer;
 }
-body.in-session header h1 {
-  letter-spacing: normal;
+/* The bar already clears the notch. */
+.test-data-bar + .app-header {
+  padding-top: var(--space-4);
 }
-/* The club name says whose night it is on a link opened away from the pub. */
-body.in-session .title-stack {
+
+/* One header for every view: the title stack, then its actions, in main's
+   column. The way out and the session's status live in .session-bar below. */
+.app-header {
+  position: relative;
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: max(var(--space-4), env(safe-area-inset-top))
+    max(var(--space-5), env(safe-area-inset-right)) 0 max(var(--space-5), env(safe-area-inset-left));
+}
+.title-stack {
+  flex: 1;
+  min-width: 0;
+}
+.club-name {
+  margin: 0;
+  line-height: 1.2;
+}
+.app-header h1 {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xl);
+  line-height: 1.2;
+  letter-spacing: var(--tracking-tight);
+  overflow-wrap: anywhere;
+}
+.header-actions {
+  display: flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: var(--space-1);
-  max-width: calc(100% - 6rem);
-  margin: 0;
-}
-/* The stack holds the clearance: the h1's max-width would resolve against the
-   shrink-wrapped stack and squeeze the date into a sliver. */
-body.in-session .title-stack h1 {
-  max-width: none;
-  margin: 0;
-}
-body.in-session .club-name {
-  color: var(--accent);
-  font-size: var(--text-2xs);
+  gap: var(--space-2);
 }
 
-.settings-toggle,
-.share-toggle {
-  position: absolute;
-  top: max(0.9rem, env(safe-area-inset-top));
-}
-.settings-toggle {
-  right: max(0.9rem, env(safe-area-inset-right));
-}
-.share-toggle {
-  left: max(0.9rem, env(safe-area-inset-left));
-}
-/* The dot means "shared" doesn't rely on colour alone. */
-.share-toggle.active {
-  border-color: var(--confirmed);
-  box-shadow:
-    0 0 0 2px rgba(46, 125, 50, 0.35),
-    var(--shadow-xs);
-}
-.share-toggle.active::after {
-  content: "";
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
+/* Green like the presence dots: how many people are on this night. */
+.share-toggle .badge {
+  color: var(--on-status);
   background: var(--confirmed);
-  border: 2px solid var(--card);
 }
 
-.share-panel {
-  left: max(0.9rem, env(safe-area-inset-left));
-  width: min(18rem, calc(100vw - 1.8rem));
+.share-panel,
+.settings-panel {
+  right: max(var(--space-5), env(safe-area-inset-right));
+  width: min(18rem, calc(100vw - 2 * var(--space-5)));
 }
 .share-panel .share-session-name {
   margin: 0 0 var(--space-1);
@@ -568,7 +726,8 @@ body.in-session .club-name {
   overflow-wrap: anywhere;
 }
 .share-panel .share-session-label {
-  margin: 0 0 var(--space-1);
+  margin: 0 0 var(--space-3);
+  text-align: center;
 }
 .share-panel .share-session-label strong {
   color: var(--confirmed);
@@ -578,7 +737,67 @@ body.in-session .club-name {
 }
 .share-panel .actions {
   flex-direction: column;
-  margin: 0;
+  margin: 0 0 var(--space-2);
+}
+.share-link-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-min);
+  border-top: 1px solid var(--divider);
+  font-size: var(--text-md);
+}
+
+/* The night's name, as the door to its details (organisers only). */
+.title-button {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.title-tail {
+  white-space: nowrap;
+}
+svg.title-chevron {
+  width: 0.9em;
+  height: 0.9em;
+  margin-left: var(--space-1);
+  vertical-align: -0.1em;
+  color: var(--muted);
+}
+
+/* A read-only value in a sheet: label left, value right. */
+.detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--tap-min);
+  margin: 0 0 var(--space-3);
+  border-bottom: 1px solid var(--divider);
+  font-size: var(--text-md);
+}
+.detail-label {
+  color: var(--text-secondary);
+}
+.share-panel .share-presence {
+  margin-bottom: 0;
+}
+.session-details-links {
+  margin: 0 0 var(--space-4);
+}
+
+#request-link-sheet .request-link-note {
+  margin: var(--space-2) 0 var(--space-3);
+}
+.disclosure-detail {
+  color: var(--muted);
+  font-weight: var(--weight-medium);
 }
 
 .share-presence {
@@ -602,57 +821,31 @@ body.in-session .club-name {
   font-size: var(--text-md);
   line-height: 1.3;
 }
+.share-presence-item:has(.share-add-name) {
+  flex-wrap: wrap;
+}
+/* Its own line, its text under the name: link-button's padding and the
+   dot's width plus the row gap. */
+.share-add-name {
+  flex-basis: 100%;
+  margin-left: 0.5rem;
+}
 .presence-dot {
   flex-shrink: 0;
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
   background: var(--confirmed);
-  box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.18);
+  box-shadow: 0 0 0 2px var(--confirmed-tint);
 }
 .presence-name {
   overflow-wrap: anywhere;
 }
 
-.share-count-badge {
-  position: absolute;
-  top: max(0.5rem, calc(env(safe-area-inset-top) - 0.4rem));
-  left: max(2.55rem, calc(env(safe-area-inset-left) + 1.65rem));
-  z-index: 11;
-  min-width: 1.05rem;
-  height: 1.05rem;
-  padding: 0 var(--space-1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-micro);
-  font-weight: var(--weight-bold);
-  line-height: 1;
-  color: var(--on-accent);
-  background: var(--confirmed);
-  border: 1.5px solid var(--bg);
-  border-radius: var(--radius-full);
-  pointer-events: none;
-}
-
-.settings-panel {
-  right: max(0.9rem, env(safe-area-inset-right));
-  width: min(18rem, calc(100vw - 1.8rem));
-}
 main {
-  max-width: 560px;
+  max-width: var(--page-max);
   margin: 0 auto;
   padding: var(--space-5);
-}
-
-footer#edition-note {
-  max-width: 560px;
-  margin: var(--space-3) auto 0;
-  padding: 0 1rem calc(1rem + env(safe-area-inset-bottom));
-  text-align: center;
-}
-footer#edition-note:empty {
-  display: none;
 }
 
 .field {
@@ -668,7 +861,9 @@ footer#edition-note:empty {
 .field select,
 .field input[type="number"],
 .field input[type="text"],
-.field input[type="date"] {
+.field input[type="date"],
+.field input[type="datetime-local"],
+.field textarea {
   width: 100%;
   min-height: 44px;
   padding: var(--space-3);
@@ -677,7 +872,16 @@ footer#edition-note:empty {
   border-radius: var(--radius-sm);
   background: var(--card);
 }
+.field textarea:disabled {
+  color: var(--muted);
+}
+.field textarea {
+  display: block;
+  resize: vertical;
+  line-height: 1.4;
+}
 /* iOS renders date inputs as centred, intrinsic-height buttons. */
+.field input[type="datetime-local"],
 .field input[type="date"] {
   -webkit-appearance: none;
   appearance: none;
@@ -869,12 +1073,21 @@ footer#edition-note:empty {
 }
 
 .error {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
   margin-top: var(--space-5);
   padding: var(--space-4);
   border-radius: var(--radius-sm);
   background: var(--conflict-soft);
   color: var(--conflict);
   font-size: var(--text-md);
+}
+.error .icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  margin-top: 0.05em;
 }
 
 #upnext h2,
@@ -905,7 +1118,8 @@ footer#edition-note:empty {
   align-self: center;
 }
 /* --- Home: the club's session history ------------------------------------ */
-#home h2 {
+/* Section headings only: tonight's card titles itself. */
+#home > h2 {
   margin: var(--space-2) 0 var(--space-4);
   font-size: var(--text-lg);
 }
@@ -956,65 +1170,117 @@ footer#edition-note:empty {
 
 .session-item.upcoming .date-tile {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .session-item.upcoming .date-tile-day {
-  color: var(--accent);
+  color: var(--accent-text);
+}
+.home-intro {
+  margin: 0 0 var(--space-5);
+  color: var(--text-secondary);
+  font-size: var(--text-base);
 }
 /* The next night, as a ticket: the one loud thing on home. */
 .next-session-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-5);
-  width: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
   margin: var(--space-2) 0 0;
-  padding: var(--space-6) var(--space-6) 0;
-  border: none;
   border-radius: var(--radius-lg);
   background: var(--accent-fill);
   color: var(--on-accent);
   box-shadow: var(--shadow-cta);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
   overflow: hidden;
 }
+.next-session-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+  /* Wider than the gap between blocks, so the status doesn't merge into the
+     note's eyebrow below it. */
+  padding: var(--space-6) var(--space-6) var(--space-8);
+}
 .next-session-card .date-tile-lg {
-  background: var(--card);
+  background: var(--on-accent);
   color: var(--accent);
 }
 .next-session-card .date-tile-lg .date-tile-day {
   color: var(--accent);
 }
 .next-session-name {
+  margin: 0;
   font-size: var(--text-display);
   font-weight: var(--weight-bold);
   line-height: 1.05;
   letter-spacing: var(--tracking-tight);
   overflow-wrap: anywhere;
 }
-.next-session-meta {
-  margin-top: var(--space-2);
+.next-session-status {
+  margin: var(--space-2) 0 0;
   color: var(--on-accent-muted);
   font-size: var(--text-sm);
+  line-height: 1.4;
+}
+.next-session-status span {
+  white-space: nowrap;
+}
+/* Green means requests can land, as on the request link pill. */
+.next-session-status.open::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--on-accent-confirmed);
+}
+/* Space, not hairlines: each block's eyebrow already says where it starts.
+   The only line is the open row's, marking the card's tap target. */
+.next-session-block {
+  padding: 0 var(--space-6) var(--space-5);
+}
+.next-session-block p {
+  margin: 0;
+}
+.next-session-block p + p {
+  margin-top: var(--space-1);
+}
+.next-session-block .eyebrow {
+  color: var(--on-accent-muted);
+}
+.next-session-note {
+  font-size: var(--text-base);
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
-.next-session-pitch {
-  grid-column: 1 / -1;
-  font-size: var(--text-base);
-  line-height: 1.45;
+.next-session-actions {
+  position: relative;
+  z-index: var(--z-lifted);
+  padding: var(--space-1) var(--space-6) var(--space-5);
 }
 .next-session-open {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: 52px;
-  margin: 0 calc(-1 * var(--space-6));
   padding: 0 var(--space-6);
+  border: none;
   border-top: 1px solid var(--on-accent-divider);
+  background: none;
+  color: var(--on-accent);
+  font: inherit;
   font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+.next-session-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+/* The whole card is the button, so it dims as one. */
+.next-session-card:has(.next-session-open:active) {
+  opacity: var(--pressed-opacity);
 }
 .no-night {
   margin: var(--space-2) 0 0;
@@ -1036,42 +1302,9 @@ h2#past-heading {
   margin-top: var(--space-7);
 }
 
-/* Sits beside the settings button, at its height and in its quiet style,
-   until there's news: then it fills and wears a dot. */
-.whats-new-banner {
-  position: absolute;
-  top: max(0.9rem, env(safe-area-inset-top));
-  right: calc(max(0.9rem, env(safe-area-inset-right)) + 2.4rem + var(--space-2));
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 2.4rem;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  background: var(--card);
-  box-shadow: var(--shadow-xs);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
-}
+/* Quiet beside settings until there's news: then it tints and wears a dot. */
 .whats-new-banner.unseen {
-  border-color: transparent;
-  background: var(--accent-soft);
-  box-shadow: none;
-  color: var(--accent);
-}
-.whats-new-banner.unseen::after {
-  content: "";
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 2px solid var(--bg);
+  color: var(--accent-text);
 }
 /* In flow, so its hit area clears the last entry and the divider. */
 .whats-new-earlier {
@@ -1122,11 +1355,14 @@ h2#past-heading {
 }
 
 /* --- Session bar ---------------------------------------------------------- */
+/* Under the header: the way out on the left, the night's status on the right.
+   Wraps on a narrow phone rather than squeeze either. */
 .session-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   margin: 0 0 var(--space-1);
   min-height: 44px;
 }
@@ -1172,12 +1408,6 @@ h2#past-heading {
 .sheet .error {
   margin-top: var(--space-3);
 }
-.sheet-hint {
-  margin: var(--space-4) 0 0;
-  text-align: center;
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
 #upnext-empty,
 #requests-empty {
   padding: var(--space-6) var(--space-4);
@@ -1194,42 +1424,71 @@ h2#past-heading {
   margin: var(--space-4) 0 0;
   text-align: center;
 }
-#add-feedback {
+/* Left, like every error: an icon beside centred, wrapping text drifts. */
+.flash-note.error {
+  text-align: left;
+}
+#add-feedback,
+#upnext-feedback {
   margin: 0 0 var(--space-4);
 }
+/* Pinned to the bottom edge, inside the page column, so adding is in reach
+   from anywhere in the lists. */
 .manual-add {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-bar);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
-  margin: 0 0 var(--space-4);
+  padding: var(--space-4) max(var(--space-5), calc((100% - var(--page-max)) / 2 + var(--space-5)))
+    max(var(--space-5), env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--divider);
+}
+/* Room for the bar under the last row, or the room's coffee note. */
+#session-view:not(.recap) {
+  padding-bottom: 6rem;
 }
 /* Two side by side at 320px: a size down, or "Snap the board" wraps. */
 .manual-add .btn-lg {
   padding-inline: var(--space-3);
   font-size: var(--text-base);
 }
-#session-view.fresh .manual-add .btn-lg {
+/* The room's one action: full size, as nothing shares the row. */
+.manual-add.solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.manual-add.solo .btn-lg {
+  padding-inline: var(--space-4);
   font-size: var(--text-lg);
 }
-#session-view.room .manual-add {
-  display: none;
+/* Off schedule: why adding is shut, and the way to the schedule. */
+.manual-add.locked {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
 }
-.list-hint {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+.add-locked-note {
+  margin: 0;
   color: var(--text-secondary);
   font-size: var(--text-md);
 }
 
+/* Wraps inside itself when a long day name won't fit a narrow phone, rather
+   than running past the page edge. */
 .window-pill {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
   min-height: 36px;
-  padding: 0 var(--space-4);
+  padding: var(--space-1) var(--space-4);
   font: inherit;
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
-  white-space: nowrap;
+  text-align: left;
   color: var(--confirmed-strong);
   background: var(--confirmed-soft);
   border: none;
@@ -1237,6 +1496,7 @@ h2#past-heading {
 }
 .window-pill::before {
   content: "";
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -1256,6 +1516,15 @@ h2#past-heading {
 button.window-pill {
   cursor: pointer;
   position: relative;
+  padding-right: var(--space-3);
+}
+/* Negative margins eat the glyph's own side bearings: the bar has ~10px to
+   spare at 390px with a 12-hour time. */
+svg.window-pill-chevron {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin: 0 calc(-1 * var(--space-1)) 0 calc(-1 * var(--space-2));
 }
 /* 36px to look at, 44px to hit. */
 button.window-pill::after {
@@ -1277,15 +1546,13 @@ button.window-pill::after {
   display: block;
   margin: var(--space-6) 0 var(--space-5);
 }
-.fresh-intro h2,
-.room-purpose {
+.fresh-intro h2 {
   margin: 0 0 var(--space-2);
   font-size: var(--text-3xl);
   line-height: 1.15;
   font-weight: var(--weight-bold);
 }
-.fresh-intro p,
-.room-purpose-sub {
+.fresh-intro p {
   margin: 0 0 var(--space-5);
   color: var(--text-secondary);
   font-size: var(--text-md);
@@ -1293,57 +1560,24 @@ button.window-pill::after {
 }
 #session-view.fresh #upnext,
 #session-view.fresh #requests h2,
-#session-view.fresh #requests-hint,
 #session-view.fresh #requests-rows,
 #session-view.fresh #requests-empty {
   display: none;
-}
-#session-view.fresh .manual-add {
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
 }
 
 /* --- Room mode (#86) -------------------------------------------------------
    Class-driven like `fresh`. Hides organiser controls; the rules enforce the
    permission. */
-body.room-mode .share-toggle,
-body.room-mode .share-count-badge,
-body.room-mode .settings-toggle,
-body.room-mode #edition-note {
+body.room-mode .share-toggle {
   display: none;
 }
-#session-view.room #window-chip,
 #session-view.room .fresh-intro,
 #session-view.room .setlist-actions,
 #session-view.room #add,
-#session-view.room #review,
-#session-view.room #bin-group {
+#session-view.room #review {
   display: none;
 }
-.room-top {
-  display: none;
-}
-#session-view.room .room-top {
-  display: block;
-  margin: var(--space-2) 0 var(--space-2);
-}
-.room-add {
-  margin: 0 0 var(--space-3);
-}
-.room-rules {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-.room-identity {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-/* One line, not a box, so the top of the page belongs to the add button. */
+/* One line, not a box: the room has nothing to do with an empty queue. */
 #session-view.room #upnext.empty {
   display: flex;
   align-items: center;
@@ -1352,7 +1586,7 @@ body.room-mode #edition-note {
   margin-top: var(--space-6);
   padding: 0 var(--space-4);
   background: var(--card);
-  border: 1px solid var(--divider);
+  border: 1px dashed var(--border);
   border-radius: var(--radius-md);
 }
 #session-view.room #upnext.empty h2 {
@@ -1366,29 +1600,8 @@ body.room-mode #edition-note {
   text-align: left;
   font-size: var(--text-md);
 }
-/* Closed: the room loses the way in, not the view. */
-.requests-closed-note {
-  display: none;
-}
-#session-view.room.requests-closed .room-top,
-#session-view.room.requests-closed #add-feedback {
-  display: none;
-}
-#session-view.room.requests-closed .requests-closed-note {
-  display: block;
-  margin: 0 0 var(--space-4);
-}
-
-.requests-opening-soon-note {
-  display: none;
-}
-#session-view.room.requests-opening-soon .room-top,
-#session-view.room.requests-opening-soon #add-feedback {
-  display: none;
-}
-#session-view.room.requests-opening-soon .requests-opening-soon-note {
-  display: block;
-  margin: 0 0 var(--space-4);
+#support-note {
+  margin-top: var(--space-10);
 }
 
 /* --- Past nights: the recap, and its edit mode --------------------------- */
@@ -1439,9 +1652,6 @@ body.room-mode #edition-note {
 /* Solid, not dashed: dashed is for empty-state placeholders. */
 .row-group {
   margin: 0 0 var(--space-3);
-}
-#bin-group {
-  margin: var(--space-6) 0 0;
 }
 .group-toggle {
   display: flex;
@@ -1499,20 +1709,20 @@ body.room-mode #edition-note {
 .row-card.next-up {
   box-shadow: var(--shadow-raised);
 }
-.row-card.next-up .row-body {
-  border-left: 3px solid var(--accent);
+/* Home's "upcoming" tint: a label on the top row, not a gate. */
+.row-card.next-up .page-tile {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.row-card.next-up .page-tile .date-tile-day {
+  color: var(--accent-text);
 }
 .next-tag {
-  /* Inline with the title it would force mid-name wraps. */
-  display: inline-block;
-  margin-bottom: var(--space-1);
-  padding: var(--space-1) var(--space-3);
-  background: var(--accent);
-  color: var(--on-accent);
-  border-radius: var(--radius-full);
+  /* Its own line: inline with the title it would force mid-name wraps. */
+  display: block;
+  color: var(--accent-text);
   font-size: var(--text-micro);
   font-weight: var(--weight-bold);
-  line-height: 1.3;
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps);
 }
@@ -1544,6 +1754,18 @@ body.room-mode #edition-note {
   margin-top: 0;
   flex-shrink: 0;
 }
+/* Under 380px an organiser row can't fit handle, tile, title, thumbs-up and
+   two buttons: the buttons take their own line so the title keeps the width. */
+@media (max-width: 379px) {
+  #session-view:not(.room) .row-body.compact {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+  #session-view:not(.room) .row-body.compact .row-tools {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+}
 /* Review rows aren't swipeable, so their picker dropdown isn't clipped. */
 .row-card.swipeable {
   position: relative;
@@ -1568,8 +1790,7 @@ body.room-mode #edition-note {
 .row-card.played {
   opacity: 0.5;
 }
-.row-card.crossed .match-title,
-.row-card.binned .match-title {
+.row-card.crossed .match-title {
   text-decoration: line-through;
 }
 
@@ -1596,13 +1817,13 @@ body.room-mode #edition-note {
   color: var(--conflict);
 }
 .row-card.swipe-right .swipe-hint {
-  background: rgba(46, 125, 50, 0.18);
+  background: var(--confirmed-tint);
 }
 .row-card.swipe-right .swipe-hint-left {
   opacity: var(--swipe-progress, 0);
 }
 .row-card.swipe-left .swipe-hint {
-  background: rgba(198, 40, 40, 0.14);
+  background: var(--conflict-tint);
 }
 .row-card.swipe-left .swipe-hint-right {
   opacity: var(--swipe-progress, 0);
@@ -1630,7 +1851,7 @@ body.room-mode #edition-note {
   filter: brightness(1.15);
 }
 .warn-icon:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -1662,7 +1883,8 @@ body.room-mode #edition-note {
   border: none;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.92);
-  color: var(--text);
+  /* Not --text: that goes light in dark, on this fixed light button. */
+  color: var(--accent);
   font-size: var(--text-xl);
   line-height: 1;
   cursor: pointer;
@@ -1690,13 +1912,12 @@ body.room-mode #edition-note {
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   border-radius: var(--radius-xs);
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-md);
 }
 .raw,
-.added-by,
 .row-meta {
   color: var(--muted);
   font-size: var(--text-sm);
@@ -1736,7 +1957,7 @@ body.room-mode #edition-note {
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--card);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   cursor: pointer;
@@ -1783,36 +2004,16 @@ body.room-mode #edition-note {
 .setlist-actions button:disabled::before {
   display: none;
 }
-.row-tools .check-button.active {
-  background: var(--confirmed);
-  color: var(--on-accent);
-  border-radius: var(--radius-full);
-  width: 1.7rem;
-  height: 1.7rem;
-  line-height: 1;
-}
-.row-tools .bin-button.active {
-  background: var(--conflict-soft);
-  color: var(--conflict);
-  border-radius: var(--radius-full);
-  width: 1.7rem;
-  height: 1.7rem;
-  line-height: 1;
-}
-.row-tools .check-button.active .icon,
-.row-tools .bin-button.active .icon {
-  width: 1rem;
-  height: 1rem;
-}
 .row-tools .vote-button {
   gap: var(--space-1);
   min-height: 40px;
-  padding: 0 var(--space-3);
+  min-width: 40px;
+  padding: 0 var(--space-2);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--card);
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
   border-radius: var(--radius-full);
 }
 .row-tools .vote-button .icon {
@@ -1824,12 +2025,10 @@ body.room-mode #edition-note {
   font-variant-numeric: tabular-nums;
 }
 /* Accent, not green or red, so it stays distinct from played and binned. */
-.row-tools .vote-button:not(.voted) .vote-count {
-  color: var(--muted);
-}
 .row-tools .vote-button.voted {
   color: var(--on-accent);
-  background: var(--accent);
+  background: var(--accent-control);
+  border-color: var(--accent-control);
 }
 .row-tools .vote-button.voted .icon {
   fill: currentColor;
@@ -1870,11 +2069,11 @@ body.room-mode #edition-note {
 }
 .drag-handle:active {
   cursor: grabbing;
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--press);
 }
 /* The handle is also the keyboard reorder control (arrow keys). */
 .drag-handle:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring);
   outline-offset: -2px;
   border-radius: var(--radius-md) 0 0 var(--radius-md);
 }
@@ -1885,7 +2084,7 @@ body.room-mode #edition-note {
   z-index: var(--z-lifted);
   opacity: 0.95;
   transform-origin: center;
-  box-shadow: var(--shadow-modal);
+  box-shadow: var(--shadow-lifted);
   transition: none;
   cursor: grabbing;
   will-change: transform;
@@ -1921,15 +2120,20 @@ body.room-mode #edition-note {
   max-height: 240px;
   overflow-y: auto;
 }
+/* The gap keeps a thumb that lands a pixel off from picking the neighbour. */
 .song-picker-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  min-height: var(--tap-min);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-xs);
   cursor: pointer;
   font-size: var(--text-md);
+}
+.song-picker-option + .song-picker-option {
+  margin-top: var(--space-1);
 }
 .song-picker-option.active,
 .song-picker-option:hover {
@@ -1964,8 +2168,12 @@ body.room-mode #edition-note {
   height: 1em;
 }
 .tonight-tag.voted {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: var(--weight-semibold);
+}
+/* A filled thumb means you're in, as on the vote pill. */
+.tonight-tag.voted svg.icon {
+  fill: currentColor;
 }
 
 /* --- The songbook (#songbook-sheet) --------------------------------------- */
@@ -1986,6 +2194,9 @@ body.room-mode #edition-note {
   margin: 0 0 var(--space-3);
   -webkit-appearance: none;
   appearance: none;
+}
+#songbook-sheet .songbook-sort {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-1);
 }
 #songbook-sheet .songbook-wait {
   margin: 0 0 var(--space-3);

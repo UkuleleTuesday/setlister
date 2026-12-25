@@ -113,6 +113,49 @@ jobs:
         # runs it — with the deployer SA's credentials already in the job.
         run: npx --yes firebase-tools@15.26.0 deploy --only firestore:rules --project "$GCP_PROJECT_ID"
 
+  # A PR preview's own data (README > Test data): this PR's rules and the seed
+  # go to the `preview` database before its build goes up. One database for all
+  # PRs, so the last preview deployed sets the rules. Fork PRs get no OIDC token.
+  deploy-preview-data:
+    needs: test-ui
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # mint the GitHub OIDC token exchanged for GCP credentials
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load deploy config
+        uses: falti/dotenv-action@v1.1.4
+        with:
+          path: .env.deploy
+          export-variables: true
+          keys-case: bypass
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v1
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy Firestore rules to the preview database
+        # Pinned for the same reason as deploy-rules.
+        run: >
+          npx --yes firebase-tools@15.26.0 deploy --only firestore:rules
+          --config firebase.preview.json --project "$GCP_PROJECT_ID"
+      - name: Seed the preview database
+        run: ACCESS_TOKEN="$(gcloud auth print-access-token)" node scripts/seed-preview.mjs
+        working-directory: ui
+        env:
+          FIRESTORE_PROJECT: ${{ env.GCP_PROJECT_ID }}
+          FIRESTORE_DATABASE: preview
+
   build-ui:
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
@@ -201,16 +244,18 @@ jobs:
     # don't know about has its whole write rejected. Rules must land first. Both
     # jobs used to hang off `test` alone and raced; on the run that added
     # `requestsOpen` the UI went out 12 seconds ahead of the rules.
-    needs: [test, test-ui, e2e-ui, build-ui, deploy-rules]
+    # deploy-preview-data is the same for a PR preview and its database.
+    needs: [test, test-ui, e2e-ui, build-ui, deploy-rules, deploy-preview-data]
     # Runs for the production deploy (push to main) and for PR previews
     # (opened/reopened/synchronize). The `closed` event is handled by the
     # cleanup-ui-preview job instead.
     #
-    # `!cancelled()` is load bearing: deploy-rules is main-only, and a SKIPPED
-    # job in `needs` skips its dependents by default, which would silently stop
-    # every PR preview. It also discards the implicit "all needs succeeded"
-    # gate, so each dependency is re-asserted below by hand — without those
-    # lines a failing test-ui would no longer block a deploy.
+    # `!cancelled()` is load bearing: deploy-rules is main-only and
+    # deploy-preview-data PR-only, and a SKIPPED job in `needs` skips its
+    # dependents by default, which would silently stop every deploy. It also
+    # discards the implicit "all needs succeeded" gate, so each dependency is
+    # re-asserted below by hand — without those lines a failing test-ui would
+    # no longer block a deploy.
     # (Hyphenated job ids need index syntax: `needs.test-ui` parses the hyphen
     # as subtraction.)
     if: >-
@@ -219,11 +264,11 @@ jobs:
       needs['test-ui'].result == 'success' &&
       needs['e2e-ui'].result == 'success' &&
       needs['build-ui'].result == 'success' &&
-      (needs['deploy-rules'].result == 'success' ||
-       needs['deploy-rules'].result == 'skipped') &&
       github.event.action != 'closed' &&
-      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-       github.event_name == 'pull_request')
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+        needs['deploy-rules'].result == 'success') ||
+       (github.event_name == 'pull_request' &&
+        needs['deploy-preview-data'].result == 'success'))
     runs-on: ubuntu-latest
     permissions:
       contents: write # pushes the gh-pages branch
@@ -241,6 +286,9 @@ jobs:
       - name: Build UI
         run: npm run build
         working-directory: ui
+        env:
+          # PR previews read and write the preview database, never production's.
+          VITE_FIRESTORE_DATABASE: ${{ github.event_name == 'pull_request' && 'preview' || '' }}
       # Production deploy: publish ui/dist to the gh-pages root. clean-exclude
       # keeps the pr-preview/ subtree so open PR previews survive a main deploy.
       - name: Deploy UI to GitHub Pages (main only)

@@ -4,9 +4,11 @@ import {
   diff,
   isPermissionDenied,
   readMeta,
+  rebase,
   roomRequestUpdates,
   roomVoteUpdates,
   serialize,
+  setSessionBlurb,
 } from "../sync.js";
 import type { Row, SyncFields, Votes } from "../types.js";
 import { row as baseRow } from "./fixtures.js";
@@ -100,32 +102,20 @@ describe("serialize / deserialize", () => {
 });
 
 describe("readMeta", () => {
-  it("treats a missing listed field as legacy, not as unlisted-on-purpose", () => {
-    const meta = readMeta({ createdBy: "" });
-    expect(meta.legacy).toBe(true);
-    expect(meta.listed).toBe(false);
-  });
-
-  it("treats an explicit false as a deliberate choice, not legacy", () => {
-    const meta = readMeta({ createdBy: "", listed: false });
-    expect(meta.legacy).toBe(false);
-    expect(meta.listed).toBe(false);
-  });
-
-  it("reads an explicit true", () => {
-    const meta = readMeta({ createdBy: "", listed: true });
-    expect(meta.legacy).toBe(false);
-    expect(meta.listed).toBe(true);
+  it("reads listed only when it's true", () => {
+    expect(readMeta({ listed: true }).listed).toBe(true);
+    expect(readMeta({ listed: false }).listed).toBe(false);
+    expect(readMeta({}).listed).toBe(false);
   });
 
   it("survives a missing document", () => {
     expect(readMeta(null)).toEqual({
       createdBy: "",
       listed: false,
+      blurb: "",
       requestsOpen: null,
       requestsOpensAt: null,
       requestsClosesAt: null,
-      legacy: true,
     });
   });
 
@@ -134,11 +124,16 @@ describe("readMeta", () => {
     expect(meta).toEqual({
       createdBy: "",
       listed: false,
+      blurb: "",
       requestsOpen: null,
       requestsOpensAt: null,
       requestsClosesAt: null,
-      legacy: false,
     });
+  });
+
+  it("reads a blurb, and anything but a string as none", () => {
+    expect(readMeta({ blurb: "Hats on" }).blurb).toBe("Hats on");
+    expect(readMeta({ blurb: 42 }).blurb).toBe("");
   });
 
   it("treats a missing requestsOpen as auto, not forced either way", () => {
@@ -263,6 +258,65 @@ describe("diff", () => {
 });
 
 // Must match firestore.rules' isRoomWrite; tests/rules.test.ts replays them.
+describe("rebase", () => {
+  const base: SyncFields = {
+    rows: { a: row("a", "Jolene"), b: row("b", "Hallelujah") },
+    upNextOrder: ["a"],
+    requestsOrder: ["b"],
+    edition: null,
+    votes: { a: { me: true } },
+  };
+
+  it("keeps a local edit the snapshot predates, alongside the peer's", () => {
+    const local = structuredClone(base);
+    local.rows.b.binned = true;
+    const remote = structuredClone(base);
+    remote.rows.c = row("c", "Let It Be");
+    remote.requestsOrder = ["b", "c"];
+
+    const out = rebase(base, local, remote);
+    expect(out.rows.b.binned).toBe(true);
+    expect(out.rows.c.raw_title).toBe("Let It Be");
+    expect(out.requestsOrder).toEqual(["b", "c"]);
+  });
+
+  it("replays a local move, and a deletion", () => {
+    const local = { ...structuredClone(base), upNextOrder: ["b"], requestsOrder: [] };
+    delete local.rows.a;
+    const out = rebase(base, local, structuredClone(base));
+    expect(out.rows).not.toHaveProperty("a");
+    expect(out.upNextOrder).toEqual(["b"]);
+    expect(out.requestsOrder).toEqual([]);
+  });
+
+  it("lets the snapshot win wherever this phone changed nothing", () => {
+    const remote = structuredClone(base);
+    remote.rows.a.played = true;
+    remote.upNextOrder = [];
+    remote.edition = { id: "2026" };
+    expect(rebase(base, structuredClone(base), remote)).toEqual(remote);
+  });
+
+  it("merges votes per leaf, as diff pushes them", () => {
+    const local = structuredClone(base);
+    local.votes = { b: { me: true } };
+    const remote = structuredClone(base);
+    remote.votes = { a: { me: true, peer: true }, b: { peer: true } };
+    expect(rebase(base, local, remote).votes).toEqual({
+      a: { peer: true },
+      b: { peer: true, me: true },
+    });
+  });
+
+  it("leaves its inputs alone", () => {
+    const local = structuredClone(base);
+    local.rows.b.binned = true;
+    const remote = structuredClone(base);
+    rebase(base, local, remote);
+    expect(remote).toEqual(base);
+  });
+});
+
 describe("room writes", () => {
   const roomFx = {
     arrayUnion: (...values: unknown[]) => ({ union: values }),
@@ -295,5 +349,11 @@ describe("room writes", () => {
     expect(isPermissionDenied({ code: "permission-denied" })).toBe(true);
     expect(isPermissionDenied({ code: "unavailable" })).toBe(false);
     expect(isPermissionDenied(null)).toBe(false);
+  });
+});
+
+describe("setSessionBlurb", () => {
+  it("refuses before a session is joined, rather than reading as saved", async () => {
+    await expect(setSessionBlurb("Upstairs tonight")).rejects.toThrow(/connecting/);
   });
 });

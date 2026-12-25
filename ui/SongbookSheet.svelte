@@ -8,20 +8,23 @@
   import Sheet from "./Sheet.svelte";
   import { indexTonight, matchKey } from "./dupes.js";
   import { catalogue } from "./catalogue.svelte.js";
+  import { features } from "./features.js";
+  import { shownWhere } from "./lists.svelte.js";
   import { night } from "./night.svelte.js";
   import { notices } from "./notices.svelte.js";
   import * as presence from "./presence.js";
   import { readLastRoomAdd, cooldownRemaining } from "./room-limits.js";
   import { searchSongs } from "./search.js";
-  import { catalogueEmptyMessage, tonightTagLabel } from "./songbook.js";
+  import { catalogueEmptyMessage, newestFirst, tonightTagLabel } from "./songbook.js";
   import type { CatalogueEntry } from "./types.js";
-  import { view } from "./view.svelte.js";
+  import { organiserStatus } from "./organiser-status.svelte.js";
   import { hasVoted, voteCount } from "./votes.js";
 
   let { onPick, onclose }: { onPick: (entry: CatalogueEntry) => void; onclose: () => void } =
     $props();
 
   let query = $state("");
+  let newest = $state(false);
   let waiting = $state(false);
   // Replaces the wait line while shown: the cool-down note says the same, with
   // the number.
@@ -32,7 +35,11 @@
   let list: HTMLUListElement | undefined = $state();
   let closeButton: HTMLButtonElement | undefined = $state();
 
-  const songs = $derived(query.trim() ? searchSongs(catalogue.entries, query) : catalogue.entries);
+  const hasDates = $derived(
+    features.songbookNewestFirst && Object.keys(catalogue.added).length > 0,
+  );
+  const found = $derived(query.trim() ? searchSongs(catalogue.entries, query) : catalogue.entries);
+  const songs = $derived(newest && hasDates ? newestFirst(found, catalogue.added) : found);
   const tonight = $derived(indexTonight(night.upNext, night.requests));
   const rows = $derived(
     songs.map((entry) => {
@@ -44,7 +51,7 @@
       const count = voteCount(night.votes, existing.row.uid);
       const mine = hasVoted(night.votes, existing.row.uid, presence.getClientId());
       const state =
-        `, ${existing.where === "upnext" ? "in Up next" : "requested"}, ` +
+        `, ${shownWhere(existing.where) === "upnext" ? "in Up next" : "requested"}, ` +
         `${count} ${count === 1 ? "person wants" : "people want"} it` +
         (mine ? ", including you" : "");
       return { entry, existing, count, mine, state };
@@ -66,15 +73,26 @@
   // at screen readers. The tap's note has the exact wait.
   function refreshWait() {
     clearTimeout(waitTimer);
-    const remaining = view.mode === "room" ? cooldownRemaining(readLastRoomAdd(), Date.now()) : 0;
+    const remaining = organiserStatus.isOrganiser
+      ? 0
+      : cooldownRemaining(readLastRoomAdd(), Date.now());
     waiting = remaining > 0;
     if (remaining) waitTimer = setTimeout(refreshWait, remaining + 50);
   }
 
-  async function setQuery(value: string) {
-    query = value;
+  async function toTop() {
     await tick();
     if (list) list.scrollTop = 0;
+  }
+
+  function setQuery(value: string) {
+    query = value;
+    toTop();
+  }
+
+  function setNewest(value: boolean) {
+    newest = value;
+    toTop();
   }
 
   // The search key drops the keyboard to reveal the results it covered.
@@ -102,6 +120,18 @@
     bind:this={search}
     onkeydown={onSearchKeydown}
   />
+  {#if hasDates}
+    <label class="setting-row songbook-sort">
+      <span class="setting-text">Newest first</span>
+      <input
+        type="checkbox"
+        role="switch"
+        class="switch"
+        id="songbook-newest"
+        bind:checked={() => newest, setNewest}
+      />
+    </label>
+  {/if}
   <p id="songbook-wait" class="note songbook-wait" hidden={!waiting || Boolean(status)}>
     Your next request opens up shortly. Thumbs up work any time.
   </p>
@@ -126,7 +156,7 @@
             {#if existing?.where === "played"}<span class="tonight-tag">
                 {tonightTagLabel("played")}
               </span>{:else if existing}<span class="tonight-tag" class:voted={mine}>
-                <Icon name="want" />{` ${count} · ${tonightTagLabel(existing.where)}`}
+                <Icon name="want" />{` ${count} · ${tonightTagLabel(shownWhere(existing.where))}`}
               </span>{/if}<span class="page-badge">p.{entry.page}</span>
           </span>
         </button>

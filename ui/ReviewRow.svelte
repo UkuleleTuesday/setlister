@@ -3,10 +3,10 @@
   import SongPicker from "./SongPicker.svelte";
   import { type Duplicate, duplicateLabel } from "./dupes.js";
   import { features } from "./features.js";
+  import { shownWhere } from "./lists.svelte.js";
   import { alternativesOf } from "./row-shape.js";
   import type { CatalogueStatus } from "./songbook.js";
   import type { CatalogueEntry, Row } from "./types.js";
-  import { sourceLabel } from "./view-mode.js";
 
   let {
     row,
@@ -25,7 +25,8 @@
     catalogueStatus: CatalogueStatus;
     upNext: Row[];
     requests: Row[];
-    onShowPhoto: () => void;
+    /** Absent when a restored review lost its photo. */
+    onShowPhoto?: () => void;
     onSetMatch: (entry: CatalogueEntry) => void;
     onToggleRemoved: () => void;
   } = $props();
@@ -52,9 +53,6 @@
       (row.notes ? ` · ${row.notes}` : "") +
       (row.crossed_out ? " · crossed out" : ""),
   );
-  const provenance = $derived(
-    row.addedBy ? `Added by ${row.addedBy} · ${sourceLabel(row.source)}` : sourceLabel(row.source),
-  );
   const confidence = $derived(
     row.confidence && row.status === "confirmed" ? ` (${Math.round(row.confidence * 100)}%)` : "",
   );
@@ -70,7 +68,6 @@
   class:crossed={row.crossed_out}
   class:removed={row.removed}
   class:played={row.played}
-  class:binned={row.binned}
   class:picker-open={menuOpen}
   data-uid={row.uid}
 >
@@ -79,7 +76,7 @@
       <div class="row-top">
         <span class="match-title">
           {(row.match ? row.match.display : `“${row.raw_title}”`) +
-            (flagged ? " " : "")}{#if flagged}<button
+            (flagged ? " " : "")}{#if flagged && onShowPhoto}<button
               type="button"
               class="warn-icon"
               title={`${reason}. Tap to see the photo`}
@@ -87,17 +84,18 @@
               onclick={onShowPhoto}
             >
               <Icon name="warn" />
-            </button>{/if}
+            </button>{:else if flagged}<span class="warn-icon" role="img" aria-label={reason}>
+              <Icon name="warn" />
+            </span>{/if}
         </span>{#if row.match}<span class="page-badge">p.{row.match.page}</span>{/if}
       </div>
       <div class="raw">{raw}</div>
-      <div class="added-by">{provenance}</div>
       {#if row.explanation}
         <div class="explanation">{row.explanation + confidence}</div>
       {/if}
       <!-- Scan-time duplicates arrive pre-removed; this line says why. -->
       {#if row.match && duplicate}
-        <div class="dup-note">{duplicateLabel(duplicate.where)}</div>
+        <div class="dup-note">{duplicateLabel(shownWhere(duplicate.where))}</div>
       {/if}
       {#if suggestions.length}
         <div class="chips">

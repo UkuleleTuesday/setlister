@@ -9,6 +9,8 @@ class EditionInfo(BaseModel):
     description: str = ""
 
 
+# Room requests carry this whole: a new field needs its entry in
+# firestore.rules isCatalogueEntry, or every room request fails.
 class CatalogueEntry(BaseModel):
     id: str
     display: str
@@ -21,6 +23,9 @@ class Catalogue(BaseModel):
     edition: EditionInfo
     generated_at: str = ""
     entries: list[CatalogueEntry]
+    # Entry id -> when it last joined this edition. Kept off CatalogueEntry,
+    # which rows store whole in Firestore.
+    added: dict[str, str] = {}
 
     def entry_by_page(self, page: int) -> CatalogueEntry | None:
         for entry in self.entries:
@@ -94,3 +99,4 @@ class ParseResponse(BaseModel):
     catalogue_generated_at: str = ""
     rows: list[MatchedRow]
     catalogue: list[CatalogueEntry]
+    catalogue_added: dict[str, str] = {}

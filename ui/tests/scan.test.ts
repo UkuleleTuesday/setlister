@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { planScan, requestParse, reviewNote, scanResultMessage } from "../scan.js";
+import { discardNote, planScan, requestParse, reviewNote, scanResultMessage } from "../scan.js";
 import type { Row } from "../types.js";
 import { row, song } from "./fixtures.js";
 
@@ -109,6 +109,15 @@ describe("scanResultMessage", () => {
   });
 });
 
+describe("discardNote", () => {
+  it("says what goes, and that the clear matches stay", () => {
+    expect(discardNote(1, 0)).toBe("1 tune still to check goes.");
+    expect(discardNote(3, 5)).toBe(
+      "3 tunes still to check go. The clear matches already in Requests stay.",
+    );
+  });
+});
+
 describe("reviewNote", () => {
   it("orients first: how many already went in, and how many were listed", () => {
     expect(reviewNote(1, 0)).toBe(
@@ -120,6 +129,15 @@ describe("reviewNote", () => {
     expect(reviewNote(0, 1)).toBe("1 from the board was already listed. These need a look first.");
     expect(reviewNote(0, 0)).toBe(
       "Fix any misreads, drop what you don't want, then add them to Requests.",
+    );
+  });
+
+  it("names Up next with one queue", () => {
+    expect(reviewNote(2, 0, "Up next")).toBe(
+      "2 clear matches went straight to Up next. These need a look first.",
+    );
+    expect(discardNote(1, 2, "Up next")).toBe(
+      "1 tune still to check goes. The clear matches already in Up next stay.",
     );
   });
 });

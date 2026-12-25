@@ -4,6 +4,8 @@ import { API_BASE } from "./api.js";
 import { adoptCatalogue, catalogue } from "./catalogue.svelte.js";
 import { downscaleImage } from "./downscale.js";
 import { duplicateLabel, findDuplicate, matchKey } from "./dupes.js";
+import { features } from "./features.js";
+import { lists, shownWhere } from "./lists.svelte.js";
 import { night } from "./night.svelte.js";
 import { notices } from "./notices.svelte.js";
 import { overlays } from "./overlays.svelte.js";
@@ -18,10 +20,11 @@ import {
 import { persist } from "./save.js";
 import { sendRoomWrite } from "./room-writes.js";
 import { planScan, requestParse } from "./scan.js";
-import { linkNow } from "./session.svelte.js";
+import { linkNow, session } from "./session.svelte.js";
 import * as sync from "./sync.js";
 import type { CatalogueEntry, Row } from "./types.js";
 import { view } from "./view.svelte.js";
+import { organiserStatus } from "./organiser-status.svelte.js";
 import { ASKER, hasVoted, seedAsker } from "./votes.js";
 
 function newUid(): string {
@@ -30,12 +33,24 @@ function newUid(): string {
     : `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+// lists.addLocked on a fresh clock, for a tap that raced the bar locking. The
+// bar then says why, so no notice.
+function organiserLocked(): boolean {
+  return (
+    features.organiserAddSchedule && !linkNow().organiserOpen && !(session.past && view.editingPast)
+  );
+}
+
 export function pickSong(entry: CatalogueEntry) {
-  const room = view.mode === "room";
+  const room = !organiserStatus.isOrganiser;
   // App closes the songbook when requests close, but a tap can race that.
   if (room && !linkNow().open) {
     overlays.songbook = false;
     notices.requests.show("Requests are closed. Try the whiteboard of wishes!");
+    return;
+  }
+  if (!room && organiserLocked()) {
+    overlays.songbook = false;
     return;
   }
   const existing = findDuplicate(night.upNext, night.requests, matchKey(entry));
@@ -80,17 +95,21 @@ export function pickSong(entry: CatalogueEntry) {
 export function confirmRequest({ entry, name, comment }: RequestAnswer) {
   if (name !== null) setPlayerName(name);
   // App dismisses the sheet when requests close, but a tap can race that.
-  if (entry && view.mode === "room" && !linkNow().open) {
+  if (!organiserStatus.isOrganiser && !linkNow().open) {
     notices.requests.show("Requests just closed. Try the whiteboard of wishes!");
     return;
   }
+  if (organiserStatus.isOrganiser && organiserLocked()) return;
   // addByName re-checks duplicates: the lists may have moved while the sheet was open.
-  if (entry && addByName(entry, comment)) {
-    notices.requests.show(
-      view.mode === "room"
-        ? `Added “${entry.title}”. Next one in a minute.`
-        : `Added “${entry.title}”.`,
-    );
+  if (!addByName(entry, comment)) return;
+  if (!organiserStatus.isOrganiser) {
+    notices.requests.show(`Added “${entry.title}”. Next one in a minute.`);
+  } else if (lists.queue) {
+    notices.requests.show(`Added “${entry.title}” to the end of Up next.`);
+  } else if (features.organiserAddsToUpNext) {
+    notices.upNext.show(`Added “${entry.title}” to the end of Up next.`);
+  } else {
+    notices.requests.show(`Added “${entry.title}”.`);
   }
 }
 
@@ -99,11 +118,11 @@ export function confirmRequest({ entry, name, comment }: RequestAnswer) {
 function addByName(entry: CatalogueEntry, comment: string): boolean {
   const existing = findDuplicate(night.upNext, night.requests, matchKey(entry));
   if (existing) {
-    notices.requests.show(duplicateLabel(existing.where));
+    notices.requests.show(duplicateLabel(shownWhere(existing.where)));
     return false;
   }
   const uid = newUid();
-  const room = view.mode === "room";
+  const room = !organiserStatus.isOrganiser;
   const row: Row = {
     uid,
     source: room ? "room" : "manual",
@@ -122,7 +141,9 @@ function addByName(entry: CatalogueEntry, comment: string): boolean {
     played: false,
     binned: false,
   };
-  night.requests.push(row);
+  // One queue's end is the end of requests, so every add keeps arrival order.
+  const toUpNext = !room && features.organiserAddsToUpNext && !lists.queue;
+  (toUpNext ? night.upNext : night.requests).push(row);
   const clientId = presence.getClientId();
   night.votes = seedAsker(night.votes, uid, clientId);
   persist();
@@ -151,15 +172,13 @@ function scannedRow(row: Omit<Row, "uid">): Row {
 
 // Rejects (abort included) for ScanFlow to word.
 export async function scanBoard(file: File, signal: AbortSignal): Promise<ScanOutcome> {
+  const sessionId = sync.getSessionId();
   const upload = await downscaleImage(file);
-  const data = await requestParse(
-    API_BASE,
-    upload,
-    // Not the select's value: it can lag behind night.edition.
-    { edition: night.edition?.id || catalogue.editionId },
-    signal,
-  );
-  adoptCatalogue(data);
+  const edition = night.edition?.id || catalogue.editionId;
+  const data = await requestParse(API_BASE, upload, { edition }, signal);
+  // ScanFlow aborts on leaving, but a reply already read beats the abort (#184).
+  if (sync.getSessionId() !== sessionId) throw new DOMException("Left the session", "AbortError");
+  adoptCatalogue(data, edition);
   const { fresh, flagged, skipped } = planScan(
     data.rows.map(scannedRow),
     night.upNext,

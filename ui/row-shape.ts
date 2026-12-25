@@ -16,3 +16,11 @@ export function alternativesOf(row: Row): Candidate[] {
   if (!Array.isArray(alternatives)) return [];
   return alternatives.filter((alt) => isObject(alt) && isObject(alt.entry));
 }
+
+// Room and organiser adds both go through the request sheet under the asker's
+// name. A scan's addedBy is whoever took the photo, not who wrote the tune.
+export function provenance(row: Row): string {
+  if (row.source !== "manual" && row.source !== "room") return "from the whiteboard";
+  if (row.addedBy) return `Requested by ${row.addedBy}`;
+  return row.source === "room" ? "from the room" : "added manually";
+}

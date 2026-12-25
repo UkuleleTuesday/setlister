@@ -14,9 +14,10 @@ export type RequestsMode = boolean | null;
 
 export type WindowState = "open" | "later" | "closed";
 
-// Early enough to get a request in before the first song, late enough not to
-// read as "always open".
-const DEFAULT_OPEN_LEAD_MS = 30 * 60 * 1000;
+// Long enough to request on the way, short enough that a last-minute songbook
+// change rarely lands after requests open: a row keeps the page it was matched
+// to, so earlier requests would carry stale pages.
+const DEFAULT_OPEN_LEAD_MS = 2 * 60 * 60 * 1000;
 
 const OPENING_SOON_LEAD_MS = 30 * 60 * 1000;
 
@@ -32,7 +33,9 @@ const DEFAULT_CLOSE_MINUTE = 30;
 export function defaultClosesAt(sessionCreatedAt: Date): Date {
   const d = startOfNight(sessionCreatedAt);
   d.setHours(DEFAULT_CLOSE_HOUR, DEFAULT_CLOSE_MINUTE, 0, 0);
-  if (d > defaultOpensAt(sessionCreatedAt)) return d;
+  // Against the start, not the open: a late session would otherwise close
+  // before it begins.
+  if (d > sessionCreatedAt) return d;
   d.setDate(d.getDate() + 1);
   d.setHours(NIGHT_BOUNDARY_HOUR, 0, 0, 0);
   return d;
@@ -129,6 +132,8 @@ export function fromDateTimeInputValue(value: string | null | undefined): Date |
 
 export interface LinkState {
   open: boolean;
+  /** Organisers can add: once requests have opened, or forced open. View only doesn't stop them. */
+  organiserOpen: boolean;
   soonMinutes: number | null;
   window: RequestWindow | null;
   status: { state: WindowState; at: Date | null };
@@ -147,31 +152,121 @@ export function linkState(meta: LinkMeta, sessionCreatedAt: Date | null, now: Da
   const mode = meta.requestsOpen;
   const open = effectiveRequestsOpen({ mode, window: win, now });
   const soonMinutes = !open && mode === null ? minutesUntilOpen(win, now) : null;
-  return { open, soonMinutes, window: win, status: windowStatus({ mode, window: win, now }) };
+  return {
+    open,
+    // Only the opening locks organisers out (stale pages, see
+    // DEFAULT_OPEN_LEAD_MS). After the close they still fix the night's
+    // mistakes and omissions, up to when it turns past.
+    organiserOpen: mode === true || !win || now >= win.opensAt,
+    soonMinutes,
+    window: win,
+    status: windowStatus({ mode, window: win, now }),
+  };
 }
 
-const OPEN_NOTE =
-  "The request link is a view for the room: people can add tunes and follow the set, not change it.";
+const OPEN_NOTE = "People on the link can add tunes and follow the set, not change it.";
 const CLOSED_NOTE =
-  "View only: people can open tonight's pool and set and watch them, but can't add to them. The whiteboard carries on as usual.";
+  "View only: people can follow tonight's set but can't add to it. The whiteboard carries on as usual.";
 
-export function requestNote(mode: RequestsMode, link: LinkState): string {
-  if (mode === true) return OPEN_NOTE;
-  if (mode === false || !link.window) return link.open ? OPEN_NOTE : CLOSED_NOTE;
-  return link.open
-    ? `Auto: taking requests until ${sessionTimeLabel(link.window.closesAt)}. People can add tunes and follow the set, not change it.`
-    : `Auto: not open yet, opens at ${sessionTimeLabel(link.window.opensAt)}. View only until then.`;
+/** What the room can do on the link right now. */
+export function roomNote(open: boolean): string {
+  return open ? OPEN_NOTE : CLOSED_NOTE;
 }
 
-export function windowChipText({ state, at }: LinkState["status"]): string {
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat(undefined, { weekday: "long" });
+const DAY_MONTH_FORMAT = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long" });
+const WEEKDAY_SHORT_FORMAT = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+const DAY_MONTH_SHORT_FORMAT = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+});
+
+function calendarDaysBetween(from: Date, to: Date): number {
+  const a = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  const b = new Date(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.round((b.getTime() - a.getTime()) / 86_400_000);
+}
+
+// A time alone reads as today, so name the day when it isn't (#241).
+// No "tomorrow": the pill must fit a 320px phone, and "tomorrow" doesn't.
+/** "" today, else a short weekday within the week, or a short date. */
+function shortDay(at: Date, now: Date): string {
+  const days = calendarDaysBetween(now, at);
+  if (days <= 0) return "";
+  return days < 7 ? WEEKDAY_SHORT_FORMAT.format(at) : DAY_MONTH_SHORT_FORMAT.format(at);
+}
+
+/** "at 7:30 PM" today, "Mon at 7:30 PM" on another day. */
+function whenOpens(at: Date, now: Date): string {
+  const day = shortDay(at, now);
+  // Non-breaking, so a pill that wraps never splits "at 7:30 PM".
+  const time = `at ${sessionTimeLabel(at)}`.replace(/ /g, "\u00a0");
+  return `${day ? `${day} ` : ""}${time}`;
+}
+
+/** The help line under the request link switch: who set it, and when it next changes. */
+export function switchHelp(mode: RequestsMode, link: LinkState, now: Date): string {
+  if (mode !== null) return "Set by hand";
+  const { state, at } = link.status;
+  if (state === "later" && at) return `On schedule, opens ${whenOpens(at, now)}`;
+  if (state === "open" && at) return `On schedule, closes at ${sessionTimeLabel(at)}`;
+  if (state === "closed" && link.window) {
+    return `On schedule, closed at ${sessionTimeLabel(link.window.closesAt)}`;
+  }
+  return "On schedule";
+}
+
+export function scheduleLabel(win: RequestWindow | null, now: Date): string {
+  if (!win) return "";
+  const day = shortDay(win.opensAt, now);
+  const times = `${sessionTimeLabel(win.opensAt)} to ${sessionTimeLabel(win.closesAt)}`;
+  return day ? `${day}, ${times}` : times;
+}
+
+export function windowChipText({ state, at }: LinkState["status"], now: Date): string {
   const time = at ? sessionTimeLabel(at) : "";
   if (state === "open") return time ? `Request link open until ${time}` : "Request link open";
-  if (state === "later") return `Request link opens at ${time}`;
+  if (state === "later" && at) return `Request link opens ${whenOpens(at, now)}`;
   return "Request link is view only";
 }
 
-export function roomWindowText({ state, at }: LinkState["status"]): string {
-  return state === "open" && at ? `Requests open until ${sessionTimeLabel(at)}` : "Requests open";
+/** The link's state on its own, for rows already labelled "Request link". */
+export function linkStateText({ state, at }: LinkState["status"], now: Date): string {
+  const time = at ? sessionTimeLabel(at) : "";
+  if (state === "open") return time ? `Open until ${time}` : "Open";
+  if (state === "later" && at) return `Opens ${whenOpens(at, now)}`;
+  return "View only";
+}
+
+/** Tonight's card on home: whether the room can request, and until or from when. */
+export function homeStatusText({ state, at }: LinkState["status"], now: Date): string {
+  if (state === "open") return at ? `Requests open until ${sessionTimeLabel(at)}` : "Requests open";
+  if (state === "later" && at) return `Requests open ${whenOpens(at, now)}`;
+  return "Requests closed";
+}
+
+// Days ahead, "closed here for tonight" read as if the night were over.
+/** The room's line while it can't request: when it can, or that it's over. */
+export function requestsClosedNote({ state, at }: LinkState["status"], now: Date): string {
+  if (state === "later" && at) {
+    const days = calendarDaysBetween(now, at);
+    const day =
+      days <= 0
+        ? ""
+        : days === 1
+          ? "tomorrow "
+          : days < 7
+            ? `${WEEKDAY_FORMAT.format(at)} `
+            : `on ${DAY_MONTH_FORMAT.format(at)} `;
+    return `Requests open ${day}at ${sessionTimeLabel(at)}.`;
+  }
+  return "Requests are closed here for tonight. Pop your tune on the whiteboard of wishes instead.";
+}
+
+/** Why an organiser can't add yet: adding opens with requests. */
+export function organiserLockedNote(win: RequestWindow | null, now: Date): string {
+  if (!win || now >= win.opensAt) return "";
+  return `Adding opens with requests ${whenOpens(win.opensAt, now)}.`;
 }
 
 export function openingSoonNote(minutes: number): string {

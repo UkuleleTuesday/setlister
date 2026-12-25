@@ -110,7 +110,7 @@ npm run preview       # serve that build
   `npx playwright install chromium`.
 - Check new flows by hand on a phone-sized touch viewport
   (`ui/playwright.config.ts`), with no console errors.
-- Styling goes through the tokens and primitives in
+- Styling goes through the foundations, components and patterns in
   [`ui/DESIGN.md`](./ui/DESIGN.md).
 - User-visible changes need a `ui/whats-new.json` entry; see
   [AGENTS.md](./AGENTS.md).
@@ -132,7 +132,28 @@ Every merge to `main` deploys (`.github/workflows/ci.yaml`):
 Each PR gets a preview at
 `https://setlister.ukuleletuesday.ie/pr-preview/pr-<N>/`
 ([`pr-preview-action`](https://github.com/rossjrw/pr-preview-action)), removed
-when the PR closes. Production deploys skip `pr-preview/`.
+when the PR closes. Production deploys skip `pr-preview/`. Previews run on test
+data.
+
+### Test data
+
+PR previews read and write the `preview` Firestore database in the same
+project, never production's `(default)`:
+
+- **Build:** `VITE_FIRESTORE_DATABASE=preview npm run build`. `firebase-config.ts`
+  picks the database; any other than `(default)` shows the "Test version" bar.
+- **Rules:** the `deploy-preview-data` job deploys the PR's `firestore.rules`
+  there (`firebase.preview.json`) before the preview goes up. All PRs share the
+  database, so the last preview deployed sets its rules.
+- **Seed:** the same job runs `ui/scripts/seed-preview.mjs`: a past sample night
+  and the organiser key. Create-only, so testers' changes stay.
+- **Organisers:** the bar's "Be an organiser here" signs a phone up with the key in
+  `ui/test-data.json`. It's public on purpose: it only works on `preview`.
+- **Same origin:** previews share production's localStorage, so keys holding
+  database-specific state go through `storageKey()` (`ui/test-data.ts`). Auth is
+  shared too: one anonymous user, with a separate organiser row per database.
+- **Reset:** delete documents in the console; the next preview deploy re-seeds
+  what's missing.
 
 ### Firestore and access
 
@@ -147,9 +168,10 @@ The browser reads and writes Firestore directly, so
   `clubConfig/organiserKey`, which no client can read.
 
 Accepted risks: anyone can read every session, add requests and vote (votes
-are on trust). PR previews share production's origin, so their code could act
-as a signed-in organiser; only people with push access to this repo can ship
-that. Keep a GCP budget alert on the project.
+are on trust). Anyone can become an organiser on the `preview` database.
+PR previews share production's origin, so their code could act as a signed-in
+organiser; only people with push access to this repo can ship that. Keep a GCP
+budget alert on the project.
 
 ### One-time setup
 
@@ -166,7 +188,8 @@ origin, so organisers re-tap the link after a domain change.
 
 CI deploys through Workload Identity Federation: no keys or GitHub secrets. A
 project admin runs [`deploy-gcs.sh`](./deploy-gcs.sh) once (config in
-`.env.deploy`, safe to re-run):
+`.env.deploy`, safe to re-run). It also creates the `preview` database and lets
+the deployer write there, and only there:
 
 ```bash
 ./deploy-gcs.sh
@@ -201,12 +224,3 @@ Organiser access:
 2. Firestore: create `clubConfig/organiserKey` with string `key` =
    `openssl rand -hex 16`.
 3. Pin the link in the organisers' chat.
-
-A project provisioned before session history may still have a TTL policy on
-`sessions.expiresAt`, which deletes old nights. Turn it off:
-
-```bash
-gcloud firestore fields ttls list --project=songbook-generator
-gcloud firestore fields ttls update expiresAt \
-  --collection-group=sessions --disable-ttl --project=songbook-generator
-```

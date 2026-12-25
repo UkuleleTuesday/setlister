@@ -6,7 +6,7 @@ import * as presence from "./presence.js";
 import { navigateTo } from "./routing.js";
 import { persist } from "./save.js";
 import { readSync, session } from "./session.svelte.js";
-import { loseOrganiserAccess } from "./organiser.svelte.js";
+import { checkAccessAfterRefusal } from "./organiser.svelte.js";
 import * as sync from "./sync.js";
 import type { ListState } from "./types.js";
 
@@ -15,7 +15,7 @@ export function applyRemoteState(state: ListState) {
   night.upNext = state.upNext;
   night.requests = state.requests;
   night.votes = state.votes || {};
-  // The doc wins even when null (it predates per-session books): keeping this
+  // The doc wins even when its edition is unreadable (null): keeping this
   // device's edition would push it into the shared doc on the persist() below.
   night.edition = state.edition ?? null;
   scopeCatalogueToEdition(state.edition?.id || "current");
@@ -31,13 +31,15 @@ export function followSession() {
     } else if (status.status === "expired") {
       presence.stopPresence();
       stopClock();
+      notices.session.clear();
       notices.home.show("That session is no longer there. It looks like it was deleted.");
       navigateTo(null, { replace: true });
     } else if (status.status === "left") {
       presence.stopPresence();
       stopClock();
-    } else if (status.status === "error" && sync.isPermissionDenied(status.error)) {
-      loseOrganiserAccess();
+      notices.session.clear();
+    } else if (status.status === "writeFailed") {
+      onWriteFailed(status.error);
     }
     if (!session.id) overlays.share = false;
   });
@@ -46,6 +48,17 @@ export function followSession() {
   // pagehide is more reliable than beforeunload on mobile; if it's missed,
   // the staleness window retires the presence doc anyway.
   window.addEventListener("pagehide", presence.removeOnUnload);
+}
+
+// Firestore has already put the doc back as it was, so the edit is gone from
+// screen: say so, or it just vanishes.
+async function onWriteFailed(error: unknown) {
+  if (sync.isPermissionDenied(error) && (await checkAccessAfterRefusal())) return;
+  console.warn("A change didn't save:", error);
+  notices.requests.show(
+    "That change didn’t save, so it’s been undone. Give it another go.",
+    "error",
+  );
 }
 
 // The request window can open or close with no snapshot arriving (an

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { bySong } from "./api.js";
 import { expect, test } from "./fixtures.js";
-import { addByName, startSession } from "./steps.js";
+import { addByName, setRequests, startSession } from "./steps.js";
 
 const songbook = (page: Page) => page.locator("#songbook-sheet");
 const songButton = (page: Page, title: string) =>
@@ -38,8 +38,28 @@ test("search narrows the book, by title or page, says when nothing matches, and 
   await expect(songbook(page)).toBeHidden();
 });
 
-test("tonight's tags: requested tunes show their thumbs, played ones refuse", async ({ phone }) => {
+test("newest first puts the latest additions on top, search included", async ({ phone }) => {
   const page = await phone();
+  await startSession(page);
+  await openSongbook(page);
+
+  const titles = page.locator("#songbook-list .songbook-title");
+  await expect(titles.first()).toHaveText("9 to 5");
+  await songbook(page).getByRole("switch", { name: "Newest first" }).tap();
+  await expect(titles).toHaveText([
+    "Lean on Me",
+    "Jolene",
+    "9 to 5",
+    "Hallelujah",
+    "Let It Be",
+    "Here Comes the Sun",
+  ]);
+  await page.locator("#songbook-search").fill("dolly");
+  await expect(titles).toHaveText(["Jolene", "9 to 5"]);
+});
+
+test("tonight's tags: requested tunes show their thumbs, played ones refuse", async ({ phone }) => {
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await addByName(page, "Jolene", { name: "Alex" });
   await addByName(page, "Hallelujah");
@@ -71,14 +91,12 @@ test("tonight's tags: requested tunes show their thumbs, played ones refuse", as
 });
 
 test("the room waits a minute between requests, but can still back a tune", async ({ phone }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   const id = await startSession(organiser);
-  await organiser.locator("#share-toggle").tap();
-  await organiser.locator("#share-requests").selectOption("open");
-  await organiser.locator("#share-toggle").tap();
+  await setRequests(organiser, true);
   await addByName(organiser, "Jolene", { name: "Alex" });
 
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await room.goto(`/?session=${id}`);
   await expect(room.locator("#requests-rows").getByRole("listitem")).toHaveCount(1);
   await addByName(room, "Let It Be", { name: "Sam" });
@@ -99,16 +117,14 @@ test("the room waits a minute between requests, but can still back a tune", asyn
   await expect(room.locator("#add-feedback")).toHaveText("Your thumbs up is on “Jolene”.");
 });
 
-test("the confirm sheet needs a name, carries a comment, renames, and cancels cleanly", async ({
+test("the confirm sheet needs a name, keeps what's typed, and the name lives in Settings", async ({
   phone,
 }) => {
-  const organiser = await phone();
+  const organiser = await phone({ twoLists: true });
   const id = await startSession(organiser);
-  await organiser.locator("#share-toggle").tap();
-  await organiser.locator("#share-requests").selectOption("open");
-  await organiser.locator("#share-toggle").tap();
+  await setRequests(organiser, true);
 
-  const room = await phone({ room: true });
+  const room = await phone({ room: true, twoLists: true });
   await room.goto(`/?session=${id}`);
   await openSongbook(room);
   await songButton(room, "Jolene").tap();
@@ -125,26 +141,22 @@ test("the confirm sheet needs a name, carries a comment, renames, and cancels cl
 
   await room.locator("#room-request-name").fill("Sam");
   await room.locator("#room-request-comment").fill("birthday request!");
+  // A stray tap outside keeps what's typed.
+  await sheet.tap({ position: { x: 8, y: 8 } });
+  await expect(sheet).toBeVisible();
+  await expect(room.locator("#room-request-comment")).toHaveValue("birthday request!");
   await room.locator("#room-request-confirm").tap();
   await expect(sheet).toBeHidden();
   const row = room.locator("#requests-rows").getByRole("listitem").filter({ hasText: "Jolene" });
   await expect(row).toContainText("birthday request!");
-  await expect(room.locator("#room-identity-text")).toHaveText("As Sam");
+  await expect(row).toContainText("Requested by Sam");
 
-  await room.locator("#room-identity-change").tap();
-  await expect(room.locator("#room-request-title")).toHaveText("Your name");
-  await expect(room.locator("#room-request-song")).toBeHidden();
-  await expect(room.locator("#room-request-comment-field")).toBeHidden();
-  await expect(room.locator("#room-request-confirm")).toHaveText("Save");
-  await room.locator("#room-request-name").fill("Samira");
-  await room.locator("#room-request-confirm").tap();
-  await expect(room.locator("#room-identity-text")).toHaveText("As Samira");
-
-  await room.locator("#room-identity-change").tap();
-  await room.locator("#room-request-cancel").tap();
-  await expect(sheet).toBeHidden();
-  await room.locator("#room-identity-change").tap();
-  await sheet.tap({ position: { x: 8, y: 8 } });
-  await expect(sheet).toBeHidden();
-  await expect(room.locator("#room-identity-text")).toHaveText("As Samira");
+  const gear = room.locator("#settings-toggle");
+  await gear.tap();
+  const name = room.locator("#player-name");
+  await expect(name).toHaveValue("Sam");
+  await name.fill("Samira");
+  await gear.tap();
+  await gear.tap();
+  await expect(name).toHaveValue("Samira");
 });

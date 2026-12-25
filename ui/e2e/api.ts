@@ -26,8 +26,17 @@ export const CATALOGUE: CatalogueEntry[] = [
 
 export const bySong = (title: string) => CATALOGUE.find((e) => e.title === title)!;
 
-/** What /api/parse answers: rows, an error, or "hang" (the cancel path). */
-export type ParseRows = unknown[] | { status: number; detail: string } | "hang";
+export const ADDED: Record<string, string> = {
+  [bySong("Lean on Me").id]: "2026-11-24T21:00:00+00:00",
+  [bySong("Jolene").id]: "2026-11-17T21:00:00+00:00",
+};
+
+/**
+ * What /api/parse answers: rows, an error, "hang" (the cancel path), or rows
+ * once `release` resolves (a scan still running when the test moves on).
+ */
+export type ParseRows =
+  unknown[] | { status: number; detail: string } | { release: Promise<unknown[]> } | "hang";
 
 const json = (route: Route, body: unknown) =>
   route.fulfill({
@@ -47,12 +56,16 @@ export async function stubApi(context: BrowserContext, parseRows: () => ParseRow
         edition: EDITION,
         catalogue_generated_at: "2026-11-24T00:00:00Z",
         catalogue: CATALOGUE,
+        catalogue_added: ADDED,
       });
     }
     if (path === "/api/parse") {
       const reply = parseRows();
       // Left unanswered: the page's own abort is what ends it.
       if (reply === "hang") return;
+      // An aborted request can't be fulfilled; that's the outcome under test.
+      if ("release" in reply)
+        return reply.release.then((rows) => parsed(route, rows)).catch(() => {});
       if (!Array.isArray(reply)) {
         return route.fulfill({
           status: reply.status,
@@ -61,13 +74,16 @@ export async function stubApi(context: BrowserContext, parseRows: () => ParseRow
           body: JSON.stringify({ detail: reply.detail }),
         });
       }
-      return json(route, {
-        edition: EDITION,
-        catalogue_generated_at: "2026-11-24T00:00:00Z",
-        rows: reply,
-        catalogue: CATALOGUE,
-      });
+      return parsed(route, reply);
     }
     return route.fulfill({ status: 404, body: "{}" });
   });
 }
+
+const parsed = (route: Route, rows: unknown[]) =>
+  json(route, {
+    edition: EDITION,
+    catalogue_generated_at: "2026-11-24T00:00:00Z",
+    rows,
+    catalogue: CATALOGUE,
+  });

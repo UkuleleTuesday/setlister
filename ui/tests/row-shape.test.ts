@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternativesOf, isRow } from "../row-shape.js";
+import { alternativesOf, isRow, provenance } from "../row-shape.js";
 import type { Row } from "../types.js";
 import { row, song } from "./fixtures.js";
 
@@ -26,5 +26,22 @@ describe("alternativesOf", () => {
   it("reads anything but an array as none", () => {
     expect(alternativesOf(withAlternatives("Creep"))).toEqual([]);
     expect(alternativesOf(withAlternatives(undefined))).toEqual([]);
+  });
+});
+
+describe("provenance", () => {
+  it("credits whoever asked, from the room or an organiser's phone", () => {
+    expect(provenance(row({ source: "room", addedBy: "Sam" }))).toBe("Requested by Sam");
+    expect(provenance(row({ source: "manual", addedBy: "Alex" }))).toBe("Requested by Alex");
+  });
+
+  it("never credits a scan to whoever took the photo", () => {
+    expect(provenance(row({ source: "scan", addedBy: "Alex" }))).toBe("from the whiteboard");
+    expect(provenance(row({ addedBy: "Alex" }))).toBe("from the whiteboard");
+  });
+
+  it("falls back to where it came from without a name", () => {
+    expect(provenance(row({ source: "room" }))).toBe("from the room");
+    expect(provenance(row({ source: "manual" }))).toBe("added manually");
   });
 });

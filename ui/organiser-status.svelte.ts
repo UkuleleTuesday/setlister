@@ -1,6 +1,8 @@
 // Read at boot so the first paint shows the right view.
 
-const REGISTERED_KEY = "setlister.organiser.v1";
+import { storageKey } from "./test-data.js";
+
+const REGISTERED_KEY = storageKey("setlister.organiser.v1");
 
 class OrganiserStatus {
   isOrganiser = $state(readRegistered());

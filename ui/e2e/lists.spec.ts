@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { bySong } from "./api.js";
-import { expect, test } from "./fixtures.js";
+import { features } from "../features.js";
+import { expect, storedLists, test } from "./fixtures.js";
 import { addByName, startSession } from "./steps.js";
 
 const requestRow = (page: Page, title: string) =>
@@ -39,7 +40,7 @@ async function threeQueued(page: Page) {
 test("swipes: right promotes and plays, left bins and demotes, a short drag does nothing", async ({
   phone,
 }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await addByName(page, "Jolene", { name: "Alex" });
   await addByName(page, "Hallelujah");
@@ -47,7 +48,8 @@ test("swipes: right promotes and plays, left bins and demotes, a short drag does
   await swipe(page, requestRow(page, "Jolene"), "right");
   await expect(upNextRow(page, "Jolene")).toBeVisible();
   await swipe(page, requestRow(page, "Hallelujah"), "left");
-  await expect(page.locator("#bin-group")).toContainText("1 binned");
+  await page.locator("#bin-confirm").tap();
+  await expect(requestRow(page, "Hallelujah")).toHaveCount(0);
 
   await swipe(page, upNextRow(page, "Jolene"), "left");
   await expect(requestRow(page, "Jolene")).toBeVisible();
@@ -69,13 +71,9 @@ test("swipes: right promotes and plays, left bins and demotes, a short drag does
 test("the running order: Next tag, drag and keyboard reorder, kept on reload", async ({
   phone,
 }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await threeQueued(page);
-  expect(await upNextTitles(page)).toEqual([
-    "Jolene - Dolly Parton",
-    "Hallelujah - Leonard Cohen",
-    "Let It Be - The Beatles",
-  ]);
+  expect(await upNextTitles(page)).toEqual(["Jolene", "Hallelujah", "Let It Be"]);
   await expect(page.locator("#upnext-rows > li").first()).toHaveClass(/next-up/);
   await expect(page.locator("#upnext-rows .next-tag")).toHaveCount(1);
   await expect(upNextRow(page, "Jolene").locator(".next-tag")).toHaveText("Next");
@@ -91,30 +89,29 @@ test("the running order: Next tag, drag and keyboard reorder, kept on reload", a
     await page.mouse.move(from.x + from.width / 2, y);
   }
   await page.mouse.up();
-  await expect
-    .poll(() => upNextTitles(page))
-    .toEqual(["Let It Be - The Beatles", "Jolene - Dolly Parton", "Hallelujah - Leonard Cohen"]);
+  await expect.poll(() => upNextTitles(page)).toEqual(["Let It Be", "Jolene", "Hallelujah"]);
   await expect(upNextRow(page, "Let It Be").locator(".next-tag")).toHaveText("Next");
 
   await upNextRow(page, "Let It Be").locator(".drag-handle").focus();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
-  await expect
-    .poll(() => upNextTitles(page))
-    .toEqual(["Jolene - Dolly Parton", "Hallelujah - Leonard Cohen", "Let It Be - The Beatles"]);
+  await expect.poll(() => upNextTitles(page)).toEqual(["Jolene", "Hallelujah", "Let It Be"]);
   await expect(upNextRow(page, "Let It Be").locator(".drag-handle")).toBeFocused();
 
-  await page.reload();
+  const id = new URL(page.url()).searchParams.get("session")!;
   await expect
-    .poll(() => upNextTitles(page))
-    .toEqual(["Jolene - Dolly Parton", "Hallelujah - Leonard Cohen", "Let It Be - The Beatles"]);
+    .poll(async () => (await storedLists(id)).upNext)
+    .toEqual(["Jolene", "Hallelujah", "Let It Be"]);
+  await page.reload();
+  await expect.poll(() => upNextTitles(page)).toEqual(["Jolene", "Hallelujah", "Let It Be"]);
 });
 
 test("votes toggle, and the pool sorts by them", async ({ phone }) => {
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await addByName(page, "Jolene", { name: "Alex" });
   await addByName(page, "Hallelujah");
+  await expect(requestRow(page, "Jolene").locator(".page-tile")).toHaveText(/Page\s*6/);
   const jolene = requestRow(page, "Jolene").locator(".vote-button");
   await expect(jolene).toHaveAttribute("aria-pressed", "true");
   await expect(jolene).toHaveAccessibleName("You want this one");
@@ -122,15 +119,14 @@ test("votes toggle, and the pool sorts by them", async ({ phone }) => {
   await jolene.tap();
   await expect(jolene).toHaveAttribute("aria-pressed", "false");
   await expect(jolene).toHaveAccessibleName("I want this one, nobody has yet");
-  await expect(page.locator("#requests-rows .match-title").first()).toHaveText(
-    "Hallelujah - Leonard Cohen",
-  );
+  await expect(page.locator("#requests-rows .match-title").first()).toHaveText("Hallelujah");
   await jolene.tap();
-  await expect(jolene).toHaveText("You");
+  // Just the count: the fill and the label say it's you.
+  await expect(jolene).toHaveText("1");
 });
 
-test("played and binned groups rescue their rows", async ({ phone }) => {
-  const page = await phone();
+test("the played group rescues its rows", async ({ phone }) => {
+  const page = await phone({ twoLists: true });
   await threeQueued(page);
   await upNextRow(page, "Jolene").getByRole("button", { name: "Mark played" }).tap();
   await expect(page.locator("#played-group")).toContainText("1 played");
@@ -148,7 +144,17 @@ test("played and binned groups rescue their rows", async ({ phone }) => {
   await expect(page.locator("#upnext-rows > li")).toHaveCount(3);
 });
 
+test("export buttons stay hidden while the feature is off", async ({ phone }) => {
+  test.skip(features.exportButtons, "features.exportButtons is on");
+  const page = await phone();
+  await startSession(page);
+  await addByName(page, "Jolene", { name: "Alex" });
+  await expect(page.locator("#copy")).toHaveCount(0);
+  await expect(page.locator("#download")).toHaveCount(0);
+});
+
 test("export copies and downloads the night, and goes inert when empty", async ({ phone }) => {
+  test.skip(!features.exportButtons, "features.exportButtons is off");
   const page = await phone();
   await startSession(page);
   await expect(page.locator("#copy")).toBeDisabled();
@@ -157,7 +163,7 @@ test("export copies and downloads the night, and goes inert when empty", async (
     "Nothing queued yet. Promote a request from below.",
   );
   await expect(page.locator("#requests-empty")).toHaveText(
-    "No requests yet. Snap the board, or add one above.",
+    "No requests yet. Add a tune or snap the board.",
   );
 
   await addByName(page, "Jolene", { name: "Alex" });
@@ -193,7 +199,7 @@ test("export keeps crossed-out rows", async ({ phone, parseRows }) => {
       explanation: "Title and page agree",
     },
   ];
-  const page = await phone();
+  const page = await phone({ twoLists: true });
   await startSession(page);
   await page.locator("#photo-input").setInputFiles({
     name: "board.png",
@@ -201,9 +207,41 @@ test("export keeps crossed-out rows", async ({ phone, parseRows }) => {
     buffer: PHOTO,
   });
   await expect(requestRow(page, "Jolene")).toContainText("crossed out");
-  await expect(page.locator("#copy")).toBeEnabled();
-  await expect(page.locator("#download")).toBeEnabled();
+  if (features.exportButtons) {
+    await expect(page.locator("#copy")).toBeEnabled();
+    await expect(page.locator("#download")).toBeEnabled();
+  }
 
   await page.locator("#settings-toggle").tap();
   await expect(page.locator("#include-crossed")).toHaveCount(0);
+});
+
+test("on a narrow phone, a row's buttons drop under its title", async ({ phone }) => {
+  const page = await phone({ twoLists: true });
+  await threeQueued(page);
+  const row = upNextRow(page, "Jolene");
+  const titleBottom = async () => {
+    const box = (await row.locator(".match-title").boundingBox())!;
+    return box.y + box.height;
+  };
+  const toolsTop = async () => (await row.locator(".row-tools").boundingBox())!.y;
+
+  expect(await toolsTop()).toBeLessThan(await titleBottom());
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect.poll(async () => (await toolsTop()) >= (await titleBottom())).toBe(true);
+});
+
+test("with organiserAddsToUpNext, an organiser's tune joins the end of Up next", async ({
+  phone,
+}) => {
+  test.skip(!features.organiserAddsToUpNext, "features.organiserAddsToUpNext is off");
+  const page = await phone();
+  await startSession(page);
+  await addByName(page, "Jolene", { name: "Alex" });
+  await addByName(page, "Let It Be");
+  expect(await upNextTitles(page)).toEqual([bySong("Jolene").title, bySong("Let It Be").title]);
+  await expect(page.locator("#upnext-feedback")).toHaveText(
+    "Added “Let It Be” to the end of Up next.",
+  );
+  await expect(page.locator("#requests-rows > li")).toHaveCount(0);
 });

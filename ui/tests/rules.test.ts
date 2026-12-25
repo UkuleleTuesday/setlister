@@ -24,6 +24,8 @@ import {
   Timestamp,
 } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { linkState } from "../request-window.js";
+import { isPastNight } from "../session-index.js";
 
 const RULES = fileURLToPath(new URL("../../firestore.rules", import.meta.url));
 
@@ -37,6 +39,11 @@ type Doc = Record<string, unknown>;
 
 const NOW = Timestamp.fromMillis(1_770_000_000_000); // fixed, well in the past
 
+// Room writes are checked against the server clock, so their nights are set
+// relative to it.
+const HOUR = 3_600_000;
+const hoursFromNow = (h: number) => Timestamp.fromMillis(Date.now() + h * HOUR);
+
 const ORGANISER = "org";
 const CURRENT_KEY = "0123456789abcdef0123456789abcdef";
 
@@ -47,7 +54,6 @@ function session(overrides: Doc = {}): Doc {
     upNextOrder: [],
     requestsOrder: [],
     edition: null,
-    name: "Tuesday 4 August 2026",
     createdBy: "Alex",
     listed: true,
     requestsOpen: true,
@@ -93,27 +99,29 @@ function seed(fn: (adminDb: Firestore) => Promise<unknown>) {
 }
 
 describe("sessions/{id}", () => {
-  it("accepts a session with no expiresAt (the current shape)", async () => {
+  it("accepts a session in the current shape", async () => {
     await assertSucceeds(setDoc(doc(db, "sessions", "misty-banjo"), session()));
   });
 
-  it("still accepts a legacy doc carrying expiresAt", async () => {
-    // Cached pre-#77 bundles still write it, and CI deploys rules and UI in parallel.
-    await assertSucceeds(setDoc(doc(db, "sessions", "misty-banjo"), session({ expiresAt: NOW })));
+  it("rejects the retired name and expiresAt fields", async () => {
+    await assertFails(setDoc(doc(db, "sessions", "misty-banjo"), session({ name: "Open mic" })));
+    await assertFails(setDoc(doc(db, "sessions", "misty-banjo"), session({ expiresAt: NOW })));
   });
 
-  it("lets a legacy doc drop expiresAt on update", async () => {
-    await seed((adminDb) =>
-      setDoc(doc(adminDb, "sessions", "misty-banjo"), session({ expiresAt: NOW })),
-    );
+  // Cached bundles from before #219 still send this with every push.
+  it("accepts an update deleting expiresAt from a doc that never had it", async () => {
+    await seed((adminDb) => setDoc(doc(adminDb, "sessions", "misty-banjo"), session()));
     await assertSucceeds(
-      updateDoc(doc(db, "sessions", "misty-banjo"), { expiresAt: deleteField() }),
+      updateDoc(doc(db, "sessions", "misty-banjo"), {
+        upNextOrder: [],
+        updatedAt: serverTimestamp(),
+        expiresAt: deleteField(),
+      }),
     );
   });
 
-  it("accepts a legacy doc with no name/createdBy/listed/requestsOpen/window fields at all", async () => {
+  it("accepts a legacy doc with no createdBy/listed/requestsOpen/window fields at all", async () => {
     const legacy = session();
-    delete legacy.name;
     delete legacy.createdBy;
     delete legacy.listed;
     delete legacy.requestsOpen;
@@ -126,10 +134,14 @@ describe("sessions/{id}", () => {
     await assertFails(setDoc(doc(db, "sessions", "misty-banjo"), session({ sneaky: true })));
   });
 
-  it("rejects an over-long name", async () => {
-    await assertFails(
-      setDoc(doc(db, "sessions", "misty-banjo"), session({ name: "x".repeat(81) })),
+  it("accepts a blurb up to 160 chars, and nothing longer or non-string", async () => {
+    await assertSucceeds(
+      setDoc(doc(db, "sessions", "misty-banjo"), session({ blurb: "x".repeat(160) })),
     );
+    await assertFails(
+      setDoc(doc(db, "sessions", "sunny-kazoo"), session({ blurb: "x".repeat(161) })),
+    );
+    await assertFails(setDoc(doc(db, "sessions", "sunny-kazoo"), session({ blurb: 7 })));
   });
 
   it("rejects an over-long createdBy", async () => {
@@ -235,6 +247,39 @@ describe("sessions/{id}", () => {
   });
 });
 
+describe("sessions/{id}/presence/{clientId}", () => {
+  const beat = () => ({
+    name: "Robin",
+    updatedAt: serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(Date.now() + 10 * 60_000),
+  });
+  let room: Firestore;
+  beforeEach(() => {
+    room = modular(testEnv.unauthenticatedContext().firestore());
+  });
+
+  it("lets any phone join, beat, and leave a session's roster", async () => {
+    await seed((adminDb) => setDoc(doc(adminDb, "sessions", "misty-banjo"), session()));
+    const ref = doc(room, "sessions", "misty-banjo", "presence", "phone-1");
+    await assertSucceeds(setDoc(ref, beat()));
+    await assertSucceeds(setDoc(ref, beat()));
+    await assertSucceeds(getDocs(collection(room, "sessions", "misty-banjo", "presence")));
+    await assertSucceeds(deleteDoc(ref));
+  });
+
+  it("refuses a roster row under a session that doesn't exist", async () => {
+    await assertFails(setDoc(doc(room, "sessions", "no-such", "presence", "phone-1"), beat()));
+  });
+
+  it("refuses extra keys, a long name and an expiry past the TTL cap", async () => {
+    await seed((adminDb) => setDoc(doc(adminDb, "sessions", "misty-banjo"), session()));
+    const ref = doc(room, "sessions", "misty-banjo", "presence", "phone-1");
+    await assertFails(setDoc(ref, { ...beat(), admin: true }));
+    await assertFails(setDoc(ref, { ...beat(), name: "x".repeat(61) }));
+    await assertFails(setDoc(ref, { ...beat(), expiresAt: hoursFromNow(2) }));
+  });
+});
+
 describe("sessionIndex/{id}", () => {
   it("accepts a well-formed listing row", async () => {
     await assertSucceeds(setDoc(doc(db, "sessionIndex", "misty-banjo"), indexEntry()));
@@ -298,6 +343,14 @@ describe("sessionIndex/{id}", () => {
     );
   });
 
+  it("lets an organiser set and clear a listed night's blurb", async () => {
+    await seed((adminDb) => setDoc(doc(adminDb, "sessionIndex", "misty-banjo"), indexEntry()));
+    const ref = doc(db, "sessionIndex", "misty-banjo");
+    await assertSucceeds(updateDoc(ref, { blurb: "Christmas night: hats on" }));
+    await assertFails(updateDoc(ref, { blurb: "x".repeat(161) }));
+    await assertSucceeds(updateDoc(ref, { blurb: deleteField() }));
+  });
+
   it("allows a delete, which un-lists the session", async () => {
     await seed((adminDb) => setDoc(doc(adminDb, "sessionIndex", "misty-banjo"), indexEntry()));
     await assertSucceeds(deleteDoc(doc(db, "sessionIndex", "misty-banjo")));
@@ -324,6 +377,15 @@ describe("session writes: organisers and the room", () => {
     binned: false,
   });
 
+  // models.py CatalogueEntry.
+  const CREEP = {
+    id: "creep",
+    display: "Creep - Radiohead",
+    title: "Creep",
+    artist: "Radiohead",
+    page: 12,
+  };
+
   // Mirrors adds.ts.
   const roomRow = (uid: string, overrides: Doc = {}): Doc => ({
     uid,
@@ -336,7 +398,7 @@ describe("session writes: organisers and the room", () => {
     status: "confirmed",
     method: "none",
     confidence: 1,
-    match: { title: "Creep", page: 12 },
+    match: CREEP,
     alternatives: [],
     explanation: "Added manually",
     removed: false,
@@ -373,8 +435,10 @@ describe("session writes: organisers and the room", () => {
           rows: { r1: existing("r1"), r2: existing("r2") },
           requestsOrder: ["r1", "r2"],
           votes: { r1: { asker: true } },
+          createdAt: hoursFromNow(0),
         }),
       );
+      await setDoc(doc(adminDb, "sessionIndex", ID), indexEntry());
     }),
   );
 
@@ -388,7 +452,7 @@ describe("session writes: organisers and the room", () => {
   });
 
   it("lets the room add to a legacy session with no votes field", async () => {
-    const legacy = session({ expiresAt: NOW });
+    const legacy = session({ createdAt: hoursFromNow(0) });
     delete legacy.votes;
     delete legacy.listed;
     await seed((adminDb) => setDoc(doc(adminDb, "sessions", ID), legacy));
@@ -408,6 +472,17 @@ describe("session writes: organisers and the room", () => {
       roomRow("x", { raw_title: "x".repeat(201) }),
       roomRow("x", { addedBy: "x".repeat(61) }),
       roomRow("x", { notes: "x".repeat(121) }),
+      roomRow("x", { explanation: "x".repeat(101) }),
+      roomRow("x", { alternatives: [{ entry: CREEP, title_score: 1 }] }),
+      roomRow("x", { status: "x".repeat(50) }),
+      roomRow("x", { method: "bogus" }),
+      roomRow("x", { confidence: "high" }),
+      roomRow("x", { raw_page: "12" }),
+      roomRow("x", { crossed_out: "no" }),
+      roomRow("x", { match: "Creep" }),
+      roomRow("x", { match: { ...CREEP, lyrics: "x" } }),
+      roomRow("x", { match: { ...CREEP, display: "x".repeat(301) } }),
+      roomRow("x", { match: { ...CREEP, artist: "x".repeat(201) } }),
       roomRow("not-x"),
     ];
     for (const row of bad) await assertFails(addRequest(anonymous, "x", row));
@@ -429,6 +504,46 @@ describe("session writes: organisers and the room", () => {
     await assertFails(write(anonymous, { "rows.a": roomRow("a") }));
   });
 
+  it("caps a night at 300 rows, for organisers too", async () => {
+    const uids = Array.from({ length: 300 }, (_, i) => `r${i}`);
+    await seed((adminDb) =>
+      setDoc(
+        doc(adminDb, "sessions", ID),
+        session({
+          rows: Object.fromEntries(uids.map((uid) => [uid, existing(uid)])),
+          requestsOrder: uids,
+          createdAt: hoursFromNow(0),
+        }),
+      ),
+    );
+    const { anonymous } = contexts();
+    await assertFails(addRequest(anonymous, "one-more"));
+    await assertFails(addRequest(db, "one-more"));
+    await assertSucceeds(write(db, { "rows.r0.played": true }));
+  });
+
+  it("caps one tune's voters, however many a write brings", async () => {
+    const full = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`v${i}`, true]));
+    await seed((adminDb) =>
+      updateDoc(doc(adminDb, "sessions", ID), { votes: { r1: full, r2: { asker: true } } }),
+    );
+    const { anonymous } = contexts();
+    await assertFails(vote(anonymous, "r1", true));
+    await assertFails(write(anonymous, { "votes.r2": { ...full, asker: true } }));
+    await assertSucceeds(vote(anonymous, "r2", true));
+  });
+
+  it("counts the right tune when two have the same voters", async () => {
+    await seed((adminDb) =>
+      updateDoc(doc(adminDb, "sessions", ID), {
+        votes: { r1: { asker: true }, r2: { asker: true } },
+      }),
+    );
+    const { anonymous } = contexts();
+    await assertSucceeds(vote(anonymous, "r2", true));
+    await assertSucceeds(vote(anonymous, "r2", false));
+  });
+
   it("refuses every other room write", async () => {
     const { anonymous, signedIn, retired } = contexts();
     const writes: Doc[] = [
@@ -443,6 +558,7 @@ describe("session writes: organisers and the room", () => {
       { upNextOrder: ["r1"] },
       { edition: { id: "x" } },
       { listed: false },
+      { blurb: "Free beer" },
       { requestsOpen: false },
       { requestsOpensAt: NOW },
       { requestsClosesAt: NOW },
@@ -455,6 +571,7 @@ describe("session writes: organisers and the room", () => {
       await assertFails(setDoc(doc(client, "sessions", "other-night"), session()));
       await assertFails(setDoc(doc(client, "sessionIndex", "other-night"), indexEntry()));
       await assertFails(deleteDoc(doc(client, "sessionIndex", ID)));
+      await assertFails(updateDoc(doc(client, "sessionIndex", ID), { blurb: "Free beer" }));
     }
   });
 
@@ -467,6 +584,84 @@ describe("session writes: organisers and the room", () => {
     await assertSucceeds(setDoc(doc(db, "sessions", "other-night"), session()));
     await assertSucceeds(setDoc(doc(db, "sessionIndex", "other-night"), indexEntry()));
     await assertSucceeds(deleteDoc(doc(db, "sessionIndex", "other-night")));
+  });
+
+  describe("only while the night takes requests", () => {
+    type Case = {
+      name: string;
+      startsIn: number;
+      requestsOpen?: boolean;
+      opensIn?: number;
+      closesIn?: number;
+      open: boolean;
+    };
+    // Starts are now or whole hours away, so the client's local-time bounds
+    // can't flip a case with the time of day the suite runs at.
+    const cases: Case[] = [
+      { name: "inside the default window", startsIn: 1, open: true },
+      { name: "more than 2 hours before the start", startsIn: 3, open: false },
+      { name: "on a night long over", startsIn: -26, open: false },
+      { name: "View only inside the window", startsIn: 1, requestsOpen: false, open: false },
+      { name: "forced open days ahead", startsIn: 72, requestsOpen: true, open: true },
+      { name: "forced open on a night long over", startsIn: -26, requestsOpen: true, open: false },
+      { name: "after a set close", startsIn: 0, closesIn: -1 / 6, open: false },
+      { name: "before a set open", startsIn: 0, opensIn: 1, closesIn: 3, open: false },
+      { name: "inside a set window", startsIn: 5, opensIn: -1 / 6, closesIn: 3, open: true },
+      {
+        name: "a set close at or before the open",
+        startsIn: 0,
+        opensIn: 2,
+        closesIn: 1,
+        open: true,
+      },
+      { name: "a set open before the start", startsIn: 5, opensIn: 1, open: false },
+      // The client's default close lands before this open, so it fails open.
+      { name: "a set open long after the start", startsIn: 0, opensIn: 20, open: true },
+    ];
+
+    for (const c of cases) {
+      it(`${c.open ? "takes" : "refuses"} the room's writes ${c.name}, as the room view shows`, async () => {
+        const createdAt = hoursFromNow(c.startsIn);
+        const window: Doc = {};
+        if (c.requestsOpen !== undefined) window.requestsOpen = c.requestsOpen;
+        if (c.opensIn !== undefined) window.requestsOpensAt = hoursFromNow(c.opensIn);
+        if (c.closesIn !== undefined) window.requestsClosesAt = hoursFromNow(c.closesIn);
+        const night = session({ rows: { r2: existing("r2") }, requestsOrder: ["r2"], createdAt });
+        delete night.requestsOpen;
+        Object.assign(night, window);
+        await seed((adminDb) => setDoc(doc(adminDb, "sessions", ID), night));
+
+        const now = new Date();
+        const meta = {
+          requestsOpen: c.requestsOpen ?? null,
+          requestsOpensAt: (window.requestsOpensAt as Timestamp | undefined)?.toDate() ?? null,
+          requestsClosesAt: (window.requestsClosesAt as Timestamp | undefined)?.toDate() ?? null,
+        };
+        const roomCanRequest =
+          linkState(meta, createdAt.toDate(), now).open && !isPastNight(createdAt.toDate(), now);
+        expect(roomCanRequest).toBe(c.open);
+
+        const { anonymous } = contexts();
+        const expectRule = (write: Promise<unknown>) =>
+          c.open ? assertSucceeds(write) : assertFails(write);
+        await expectRule(addRequest(anonymous, "fresh"));
+        await expectRule(vote(anonymous, "r2", true));
+        await assertSucceeds(addRequest(db, "from-organiser"));
+      });
+    }
+
+    it("allows a few minutes of phone clock drift either side", async () => {
+      const { anonymous } = contexts();
+      const nights: Doc[] = [
+        session({ createdAt: hoursFromNow(2 + 2 / 60) }),
+        session({ createdAt: hoursFromNow(-1), requestsClosesAt: hoursFromNow(-2 / 60) }),
+      ];
+      for (const night of nights) {
+        delete night.requestsOpen;
+        await seed((adminDb) => setDoc(doc(adminDb, "sessions", ID), night));
+        await assertSucceeds(addRequest(anonymous, `drift-${nights.indexOf(night)}`));
+      }
+    });
   });
 
   it("treats an organiser as the room once the key changes", async () => {
