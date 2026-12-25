@@ -175,9 +175,10 @@ budget alert on the project.
 
 ### One-time setup
 
-Custom domain (DNS is at Blacknight):
+Custom domain (DNS is at Cloudflare):
 
-1. CNAME `setlister` → `ukuleletuesday.github.io.`
+1. CNAME `setlister` → `ukuleletuesday.github.io.`, DNS only (grey cloud):
+   Pages can't issue its certificate behind Cloudflare's proxy.
 2. Org Settings → Pages → verify `ukuleletuesday.ie` (a TXT record), so no
    other repo can claim its subdomains.
 3. Repo Settings → Pages: custom domain `setlister.ukuleletuesday.ie`, then
